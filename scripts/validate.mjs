@@ -11,7 +11,11 @@ if (!["all", "skills", "mcp"].includes(target)) {
 
 const MAX_SKILLS_FILES = 500;
 const MAX_SINGLE_FILE_BYTES = 256 * 1024;
+const MAX_DESCRIPTION_CHARS = 1024;
 const ALLOWED_SKILL_EXT = new Set([".md"]);
+const ALLOWED_SKILL_SUBDIRS = new Set(["references", "scripts", "assets"]);
+const ONDEMAND_SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const SYSTEM_SKILL_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const ALLOWED_SERVER_ID = /^[a-z][a-z0-9_-]{0,31}$/;
 const ALLOWED_TOOL_NAME = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
 const SHA256_HEX = /^[a-f0-9]{64}$/;
@@ -47,7 +51,7 @@ function parseListField(raw) {
 function parseFrontmatter(raw) {
   const normalized = raw.replace(/\r\n/g, "\n").replace(/^\uFEFF/, "");
   const match = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n([\s\S]*))?$/.exec(normalized);
-  if (!match) return { meta: {}, body: normalized.trim() };
+  if (!match) return { hasFrontmatter: false, meta: {}, body: normalized.trim() };
   const meta = {};
   let activeListKey = null;
   for (const line of match[1].split("\n")) {
@@ -72,7 +76,7 @@ function parseFrontmatter(raw) {
       activeListKey = value === "" ? key : null;
     }
   }
-  return { meta, body: (match[2] ?? "").trim() };
+  return { hasFrontmatter: true, meta, body: (match[2] ?? "").trim() };
 }
 
 function checkLeaks(text, fileLabel, errors) {
@@ -83,12 +87,29 @@ function checkLeaks(text, fileLabel, errors) {
   }
 }
 
+const LAYER_MECH_WARN_RE =
+  /\b(?:tool_discover|tool_call|tool_exec|artifact_grep|artifact_read|agent_delegate|agent_resume|agent_destroy|jsonPath)\b/g;
+const LAYER_TONE_WARN_RE = /熟人语感|口癖|啦~/g;
+
+function checkLayerWarnings(text, rel, warnings, kind) {
+  if (kind !== "ondemand") return;
+  const mech = [...new Set(text.match(LAYER_MECH_WARN_RE) ?? [])];
+  if (mech.length) {
+    warnings.push(`${rel}: ondemand skill mentions lower-layer tool mechanic(s): ${mech.join(", ")}`);
+  }
+  const tone = [...new Set(text.match(LAYER_TONE_WARN_RE) ?? [])];
+  if (tone.length) {
+    warnings.push(`${rel}: ondemand skill mentions generic tone/persona marker(s): ${tone.join(", ")}`);
+  }
+}
+
 function validateSkills() {
   const errors = [];
+  const warnings = [];
   const skillsRoot = path.join(root, "skills");
   if (!fs.existsSync(skillsRoot)) {
     errors.push("skills/: directory not found");
-    return { errors, count: 0, files: 0 };
+    return { errors, warnings, count: 0, files: 0 };
   }
 
   let fileCount = 0;
@@ -113,19 +134,40 @@ function validateSkills() {
           fileCount++;
           const raw = fs.readFileSync(skillFile, "utf8");
           checkLeaks(raw, `${rel}/SKILL.md`, errors);
-          const { meta, body } = parseFrontmatter(raw);
+          const { hasFrontmatter, meta, body } = parseFrontmatter(raw);
+          if (!hasFrontmatter) {
+            errors.push(`${rel}/SKILL.md: missing YAML frontmatter`);
+          }
           if (!body) {
             errors.push(`${rel}/SKILL.md: empty body`);
           }
-          const name = meta.name || entry.name;
-          if (seenNames.has(name)) {
-            errors.push(`${rel}/SKILL.md: duplicate skill name "${name}" (also in ${seenNames.get(name)})`);
+          const kind = meta.kind === "system" ? "system" : "ondemand";
+          checkLayerWarnings(body, `${rel}/SKILL.md`, warnings, kind);
+          const name = (meta.name ?? "").trim();
+          if (!name) {
+            errors.push(`${rel}/SKILL.md: missing required frontmatter field "name"`);
           } else {
-            seenNames.set(name, rel);
+            const namePattern = kind === "system" ? SYSTEM_SKILL_NAME_RE : ONDEMAND_SKILL_NAME_RE;
+            if (!namePattern.test(name)) {
+              errors.push(`${rel}/SKILL.md: invalid skill name "${name}"`);
+            }
+            if (name !== entry.name) {
+              errors.push(`${rel}/SKILL.md: frontmatter name "${name}" must match directory name "${entry.name}"`);
+            }
+            if (seenNames.has(name)) {
+              errors.push(`${rel}/SKILL.md: duplicate skill name "${name}" (also in ${seenNames.get(name)})`);
+            } else {
+              seenNames.set(name, rel);
+            }
           }
-          const whenToUse = meta.description || meta.whenToUse || "";
-          if (!whenToUse.trim()) {
-            errors.push(`${rel}/SKILL.md: missing description / whenToUse in frontmatter`);
+          const description = (meta.description ?? "").trim();
+          if (!description) {
+            errors.push(`${rel}/SKILL.md: missing required frontmatter field "description"`);
+          } else if (description.length > MAX_DESCRIPTION_CHARS) {
+            errors.push(`${rel}/SKILL.md: description exceeds ${MAX_DESCRIPTION_CHARS} characters`);
+          }
+          if (meta.whenToUse !== undefined) {
+            errors.push(`${rel}/SKILL.md: deprecated frontmatter field "whenToUse"; use "description"`);
           }
 
           const refDir = path.join(full, "references");
@@ -150,19 +192,29 @@ function validateSkills() {
               if (refStat.size > MAX_SINGLE_FILE_BYTES) {
                 errors.push(`${refRel}: exceeds ${MAX_SINGLE_FILE_BYTES} bytes`);
               }
-              checkLeaks(fs.readFileSync(refPath, "utf8"), refRel, errors);
+              const refText = fs.readFileSync(refPath, "utf8");
+              checkLeaks(refText, refRel, errors);
+              checkLayerWarnings(refText, refRel, warnings, kind);
               refFiles.add(refEntry.name);
               fileCount++;
             }
           }
 
+          const deadMatches = body.match(/references\/([A-Za-z0-9_.-]+\.md)/g) ?? [];
+          for (const match of new Set(deadMatches)) {
+            const refName = match.slice("references/".length);
+            if (!refFiles.has(refName)) {
+              errors.push(`${rel}/SKILL.md: dead reference link "${match}"`);
+            }
+          }
+
           for (const extra of fs.readdirSync(full, { withFileTypes: true })) {
-            if (extra.name === "SKILL.md" || extra.name === "references") continue;
+            if (extra.name === "SKILL.md" || ALLOWED_SKILL_SUBDIRS.has(extra.name)) continue;
             const extraRel = path.relative(root, path.join(full, extra.name)).replace(/\\/g, "/");
             if (extra.isSymbolicLink()) {
               errors.push(`${extraRel}: symlinks are not allowed`);
-            } else if (!extra.isFile() || !ALLOWED_SKILL_EXT.has(path.extname(extra.name).toLowerCase())) {
-              errors.push(`${extraRel}: unexpected entry in skill directory`);
+            } else {
+              errors.push(`${extraRel}: unsupported entry in skill directory (allowed: SKILL.md, references/, scripts/, assets/)`);
             }
           }
 
@@ -176,25 +228,7 @@ function validateSkills() {
           walkSkillDir(full);
         }
       } else if (entry.isFile()) {
-        if (!ALLOWED_SKILL_EXT.has(path.extname(entry.name).toLowerCase())) {
-          errors.push(`${rel}: only .md files allowed under skills/`);
-          continue;
-        }
-        const stat = fs.statSync(full);
-        if (stat.size > MAX_SINGLE_FILE_BYTES) {
-          errors.push(`${rel}: exceeds ${MAX_SINGLE_FILE_BYTES} bytes`);
-        }
-        const raw = fs.readFileSync(full, "utf8");
-        checkLeaks(raw, rel, errors);
-        const { meta, body } = parseFrontmatter(raw);
-        if (!body) errors.push(`${rel}: empty body`);
-        const name = meta.name || path.basename(entry.name, ".md");
-        if (seenNames.has(name)) {
-          errors.push(`${rel}: duplicate skill name "${name}" (also in ${seenNames.get(name)})`);
-        } else {
-          seenNames.set(name, rel);
-        }
-        fileCount++;
+        errors.push(`${rel}: flat file skills are not allowed; move to <name>/SKILL.md`);
       } else {
         errors.push(`${rel}: unsupported file type`);
       }
@@ -205,7 +239,7 @@ function validateSkills() {
   if (fileCount > MAX_SKILLS_FILES) {
     errors.push(`skills/: file count ${fileCount} exceeds limit ${MAX_SKILLS_FILES}`);
   }
-  return { errors, count: seenNames.size, files: fileCount };
+  return { errors, warnings, count: seenNames.size, files: fileCount };
 }
 
 function validateUrl(raw, label, errors, { allowQuery = false } = {}) {
@@ -421,7 +455,10 @@ function validateMcp() {
 let allErrors = [];
 if (target === "all" || target === "skills") {
   const res = validateSkills();
-  console.log(`skills: ${res.count} skills, ${res.files} files, ${res.errors.length} errors`);
+  console.log(`skills: ${res.count} skills, ${res.files} files, ${res.errors.length} errors, ${res.warnings.length} layer warnings`);
+  if (res.warnings.length) {
+    for (const w of res.warnings) console.warn(`  warn: ${w}`);
+  }
   allErrors.push(...res.errors);
 }
 if (target === "all" || target === "mcp") {

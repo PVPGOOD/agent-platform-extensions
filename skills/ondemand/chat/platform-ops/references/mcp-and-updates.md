@@ -1,6 +1,6 @@
 # MCP 管理、版本更新与系统公告广播
 
-通过 `tool_discover(group="platform")` 确认参数后，用 `tool_call` 按需调用：
+按当前发言人角色权限按需调用对应平台能力：
 
 - **MCP 服务与子 Agent 工具分配**：
   - `platform_mcp_status`：查看全部内置与外部 MCP 开关及工具集（不含密钥）。

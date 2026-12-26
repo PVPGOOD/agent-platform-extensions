@@ -1,6 +1,30 @@
 const READ_TOOL_PATTERN =
   /^(system_status|ip_lookup$|dns_lookup$|traffic_(?!quota_set$|footprint_reset$)|audit_(?!prune$)|security_(?:investigate|suspicious_history)$|storage_(?:overview|breakdown|files_list|policy_get)$|asn_cache_list$|migrate_inspect$|update_(?:status|check|logs)$|notify_status$|agents_(?:overview|list|tasks_list|results_list|probe_compare|diag_run|trace|ping|diag_tasks_list|diag_results_list|collect_policy_get|process_snapshot|process_history|telemetry_history)$)/;
 
+const LONG_TIMEOUT_TOOLS = new Set(["agents_trace", "agents_diag_run", "agents_ping"]);
+const READ_CACHE_TTL_MS = new Map([
+  ["system_status", 10_000],
+  ["agents_overview", 10_000],
+  ["agents_list", 10_000],
+  ["update_status", 10_000],
+  ["update_check", 60_000],
+]);
+const readCache = new Map();
+
+function compactJsonOrJsonl(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || (trimmed[0] !== "{" && trimmed[0] !== "[")) return raw;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) {
+      return parsed.length ? parsed.map((item) => JSON.stringify(item)).join("\n") : "[]";
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return raw;
+  }
+}
+
 export const manifest = {
   schemaVersion: 1,
   id: "moshiro",
@@ -11,6 +35,7 @@ export const manifest = {
     "连接远程 Moshiro Streamable HTTP MCP 端点（如 /api/v1/mcp），API Key 由宿主 CredentialVault 加密托管并代填认证头。",
   category: "external",
   defaultEnabled: false,
+  defaultAssignAgents: ["chat.main"],
   secretSlots: [
     {
       slot: "moshiro.apiKey",
@@ -95,6 +120,7 @@ export async function check(host, context) {
           description: typeof t.description === "string" ? t.description : t.name,
           requiredRole: isRead ? "admin" : "owner",
           risk: isRead ? "read" : "write",
+          ...(LONG_TIMEOUT_TOOLS.has(t.name) ? { timeoutMs: 45_000 } : {}),
           inputSchema:
             t.inputSchema && typeof t.inputSchema === "object"
               ? t.inputSchema
@@ -125,21 +151,37 @@ export async function call(toolName, args, host, context) {
   if (!endpoint || !host.vault.hasSecret("moshiro.apiKey")) {
     return { data: { isError: true, error: "Moshiro MCP 未配置地址或密钥" } };
   }
-  const timeoutMs = Math.min(60, Math.max(5, Number(context?.config?.timeoutSeconds ?? 20))) * 1000;
+  const remoteName = toolName.slice("moshiro_".length);
+  const isRead = READ_TOOL_PATTERN.test(remoteName);
+  const baseTimeoutMs = Math.min(60, Math.max(5, Number(context?.config?.timeoutSeconds ?? 20))) * 1000;
+  const timeoutMs = LONG_TIMEOUT_TOOLS.has(remoteName) ? Math.max(baseTimeoutMs, 45_000) : baseTimeoutMs;
+  const ttlMs = READ_CACHE_TTL_MS.get(remoteName) ?? 0;
+  const cacheKey = `${endpoint}|${remoteName}|${JSON.stringify(args ?? {})}`;
+  if (ttlMs > 0) {
+    const cached = readCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { text: cached.text };
+    }
+  }
   try {
     const res = await rpc(
       endpoint,
       timeoutMs,
       "tools/call",
-      { name: toolName.slice("moshiro_".length), arguments: args },
+      { name: remoteName, arguments: args },
       host,
       context?.signal,
     );
+    if (!isRead) readCache.clear();
     const texts = (res?.result?.content ?? [])
       .map((entry) => (typeof entry?.text === "string" ? entry.text : ""))
       .filter(Boolean);
-    const output = texts.join("\n") || JSON.stringify(res?.result ?? {});
-    if (res?.result?.isError) return { data: { isError: true, error: output } };
+    const rawOutput = texts.join("\n") || JSON.stringify(res?.result ?? {});
+    if (res?.result?.isError) return { data: { isError: true, error: rawOutput } };
+    const output = isRead ? compactJsonOrJsonl(rawOutput) : rawOutput;
+    if (ttlMs > 0) {
+      readCache.set(cacheKey, { expiresAt: Date.now() + ttlMs, text: output });
+    }
     return { text: output };
   } catch (err) {
     return { data: { isError: true, error: err instanceof Error ? err.message : String(err) } };
