@@ -1,0 +1,147 @@
+const READ_TOOL_PATTERN =
+  /^(system_status|ip_lookup$|dns_lookup$|traffic_(?!quota_set$|footprint_reset$)|audit_(?!prune$)|security_(?:investigate|suspicious_history)$|storage_(?:overview|breakdown|files_list|policy_get)$|asn_cache_list$|migrate_inspect$|update_(?:status|check|logs)$|notify_status$|agents_(?:overview|list|tasks_list|results_list|probe_compare|diag_run|trace|ping|diag_tasks_list|diag_results_list|collect_policy_get|process_snapshot|process_history|telemetry_history)$)/;
+
+export const manifest = {
+  schemaVersion: 1,
+  id: "moshiro",
+  name: "Moshiro 探针与运维 MCP",
+  navLabel: "Moshiro",
+  icon: "wrench",
+  description:
+    "连接远程 Moshiro Streamable HTTP MCP 端点（如 /api/v1/mcp），API Key 由宿主 CredentialVault 加密托管并代填认证头。",
+  category: "external",
+  defaultEnabled: false,
+  secretSlots: [
+    {
+      slot: "moshiro.apiKey",
+      label: "Moshiro API Key",
+      description: "仅加密保存于宿主服务端，插件无法读取明文。",
+      placeholder: "输入 Moshiro API Key",
+      allowedOrigins: [],
+      allowConfiguredOriginFromField: "endpoint",
+      headerName: "Authorization",
+      headerPrefix: "Bearer ",
+    },
+  ],
+  fields: [
+    {
+      key: "endpoint",
+      kind: "text",
+      label: "远程 MCP 地址",
+      description: "完整 Streamable HTTP 端点 URL（例如 https://host/api/v1/mcp）。",
+      placeholder: "https://moshirodash.example.com/api/v1/mcp",
+      default: "",
+    },
+    {
+      key: "timeoutSeconds",
+      kind: "number",
+      label: "单次请求超时（秒）",
+      default: 20,
+      min: 5,
+      max: 60,
+    },
+  ],
+  tools: [
+    {
+      name: "moshiro_health",
+      description: "检查 Moshiro 外部服务声明与连接状态（实际鉴权与密钥由宿主管理）。",
+      requiredRole: "admin",
+      risk: "read",
+      inputSchema: { type: "object", properties: {} },
+    },
+  ],
+};
+
+async function rpc(endpoint, timeoutMs, method, params, host, signal) {
+  const res = await host.vault.fetchWithSecret("moshiro.apiKey", endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) }),
+    timeoutMs,
+    signal,
+  });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error("Moshiro API Key 认证失败");
+  }
+  if (!res.ok) {
+    throw new Error(`Moshiro MCP 返回 HTTP ${res.status}`);
+  }
+  const data = res.json();
+  if (data?.error) {
+    throw new Error(typeof data.error.message === "string" ? data.error.message : "Moshiro MCP 调用失败");
+  }
+  return data;
+}
+
+export async function check(host, context) {
+  const endpoint = typeof context?.config?.endpoint === "string" ? context.config.endpoint.trim() : "";
+  if (!endpoint) return { status: "unavailable", summary: "请先填写远程 MCP 地址并保存" };
+  if (!host.vault.hasSecret("moshiro.apiKey")) return { status: "auth", summary: "请先填写 Moshiro API Key 并保存" };
+  const timeoutMs = Math.min(60, Math.max(5, Number(context?.config?.timeoutSeconds ?? 20))) * 1000;
+  try {
+    await rpc(endpoint, timeoutMs, "initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "mcp-client", version: "1.0.0" },
+    }, host, context?.signal);
+    const listRes = await rpc(endpoint, timeoutMs, "tools/list", undefined, host, context?.signal);
+    const rawTools = Array.isArray(listRes?.result?.tools) ? listRes.result.tools : [];
+    const tools = rawTools
+      .filter((t) => typeof t?.name === "string" && t.name.length > 0)
+      .map((t) => {
+        const isRead = READ_TOOL_PATTERN.test(t.name);
+        return {
+          name: `moshiro_${t.name}`,
+          description: typeof t.description === "string" ? t.description : t.name,
+          requiredRole: isRead ? "admin" : "owner",
+          risk: isRead ? "read" : "write",
+          inputSchema:
+            t.inputSchema && typeof t.inputSchema === "object"
+              ? t.inputSchema
+              : { type: "object", properties: {} },
+        };
+      });
+    return { status: "ok", summary: `连接正常，已同步 ${tools.length} 个工具`, tools };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      status: message.includes("认证失败") ? "auth" : "unavailable",
+      summary: message,
+    };
+  }
+}
+
+export async function call(toolName, args, host, context) {
+  if (toolName === "moshiro_health") {
+    return {
+      text: "Moshiro 插件已就绪；具体服务端点与加密密钥（sk）由宿主 CredentialVault 托管。",
+      sources: [],
+    };
+  }
+  if (!toolName.startsWith("moshiro_")) {
+    throw new Error(`Unsupported moshiro tool: ${toolName}`);
+  }
+  const endpoint = typeof context?.config?.endpoint === "string" ? context.config.endpoint.trim() : "";
+  if (!endpoint || !host.vault.hasSecret("moshiro.apiKey")) {
+    return { data: { isError: true, error: "Moshiro MCP 未配置地址或密钥" } };
+  }
+  const timeoutMs = Math.min(60, Math.max(5, Number(context?.config?.timeoutSeconds ?? 20))) * 1000;
+  try {
+    const res = await rpc(
+      endpoint,
+      timeoutMs,
+      "tools/call",
+      { name: toolName.slice("moshiro_".length), arguments: args },
+      host,
+      context?.signal,
+    );
+    const texts = (res?.result?.content ?? [])
+      .map((entry) => (typeof entry?.text === "string" ? entry.text : ""))
+      .filter(Boolean);
+    const output = texts.join("\n") || JSON.stringify(res?.result ?? {});
+    if (res?.result?.isError) return { data: { isError: true, error: output } };
+    return { text: output };
+  } catch (err) {
+    return { data: { isError: true, error: err instanceof Error ? err.message : String(err) } };
+  }
+}

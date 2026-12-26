@@ -1,0 +1,495 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "tldr_ai",
+      "name": "TLDR AI 日报",
+      "toolset": "daily_digests",
+      "adapter": "rss",
+      "category": "daily_digests",
+      "url": "https://tldr.tech/api/rss/ai",
+      "tags": [
+        "daily",
+        "ai",
+        "llm",
+        "digest"
+      ]
+    },
+    {
+      "id": "tldr_tech",
+      "name": "TLDR Tech 科技日报",
+      "toolset": "daily_digests",
+      "adapter": "rss",
+      "category": "daily_digests",
+      "url": "https://tldr.tech/api/rss/tech",
+      "tags": [
+        "daily",
+        "tech",
+        "startup",
+        "digest"
+      ]
+    },
+    {
+      "id": "mit_ai",
+      "name": "MIT Technology Review AI",
+      "toolset": "daily_digests",
+      "adapter": "rss",
+      "category": "daily_digests",
+      "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed/",
+      "tags": [
+        "daily",
+        "ai",
+        "research",
+        "media"
+      ]
+    },
+    {
+      "id": "techcrunch_ai",
+      "name": "TechCrunch AI",
+      "toolset": "daily_digests",
+      "adapter": "rss",
+      "category": "daily_digests",
+      "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+      "tags": [
+        "daily",
+        "ai",
+        "news",
+        "startup"
+      ]
+    },
+    {
+      "id": "ars_technica",
+      "name": "Ars Technica",
+      "toolset": "daily_digests",
+      "adapter": "rss",
+      "category": "daily_digests",
+      "url": "https://feeds.arstechnica.com/arstechnica/index/",
+      "tags": [
+        "daily",
+        "tech",
+        "hardware",
+        "security"
+      ]
+    },
+    {
+      "id": "ruanyifeng",
+      "name": "阮一峰 · 科技爱好者周刊",
+      "toolset": "daily_digests",
+      "adapter": "rss",
+      "category": "daily_digests",
+      "url": "https://www.ruanyifeng.com/blog/atom.xml",
+      "tags": [
+        "weekly",
+        "chinese",
+        "tech",
+        "digest"
+      ]
+    },
+    {
+      "id": "hn",
+      "name": "Hacker News",
+      "toolset": "community",
+      "adapter": "hn",
+      "category": "engineering",
+      "url": "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30",
+      "tags": [
+        "tech",
+        "startup",
+        "ai",
+        "engineering"
+      ]
+    },
+    {
+      "id": "lobsters",
+      "name": "Lobsters",
+      "toolset": "community",
+      "adapter": "lobsters",
+      "category": "engineering",
+      "url": "https://lobste.rs/hottest.json",
+      "tags": [
+        "engineering",
+        "systems",
+        "programming"
+      ]
+    },
+    {
+      "id": "9to5linux",
+      "name": "9to5Linux",
+      "toolset": "community",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://9to5linux.com/feed",
+      "tags": [
+        "linux",
+        "open-source",
+        "kernel",
+        "desktop"
+      ]
+    },
+    {
+      "id": "phoronix",
+      "name": "Phoronix",
+      "toolset": "community",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://www.phoronix.com/rss.php",
+      "tags": [
+        "linux",
+        "hardware",
+        "kernel",
+        "benchmarks"
+      ]
+    },
+    {
+      "id": "lwn",
+      "name": "LWN.net",
+      "toolset": "community",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://lwn.net/headlines/rss",
+      "tags": [
+        "linux",
+        "kernel",
+        "systems",
+        "open-source"
+      ]
+    },
+    {
+      "id": "hf_papers",
+      "name": "Hugging Face Daily Papers",
+      "toolset": "papers",
+      "adapter": "hf_papers",
+      "category": "papers",
+      "url": "https://huggingface.co/api/daily_papers",
+      "tags": [
+        "ai",
+        "ml",
+        "papers",
+        "llm"
+      ]
+    },
+    {
+      "id": "arxiv_ai",
+      "name": "arXiv AI/ML/NLP",
+      "toolset": "papers",
+      "adapter": "rss",
+      "category": "papers",
+      "url": "https://rss.arxiv.org/rss/cs.AI+cs.LG+cs.CL",
+      "tags": [
+        "ai",
+        "ml",
+        "nlp",
+        "papers"
+      ]
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI News",
+      "toolset": "ai_blogs",
+      "adapter": "rss",
+      "category": "official_blogs",
+      "url": "https://openai.com/news/rss.xml",
+      "tags": [
+        "ai",
+        "openai",
+        "llm",
+        "official"
+      ]
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic Engineering & News",
+      "toolset": "ai_blogs",
+      "adapter": "anthropic_blog",
+      "category": "official_blogs",
+      "url": "https://www.anthropic.com/engineering",
+      "tags": [
+        "ai",
+        "anthropic",
+        "claude",
+        "agents",
+        "official"
+      ]
+    },
+    {
+      "id": "google_deepmind",
+      "name": "Google DeepMind Blog",
+      "toolset": "ai_blogs",
+      "adapter": "rss",
+      "category": "official_blogs",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "tags": [
+        "ai",
+        "google",
+        "deepmind",
+        "gemini",
+        "official"
+      ]
+    },
+    {
+      "id": "google_ai",
+      "name": "Google AI Blog",
+      "toolset": "ai_blogs",
+      "adapter": "rss",
+      "category": "official_blogs",
+      "url": "https://blog.google/technology/ai/rss/",
+      "tags": [
+        "ai",
+        "google",
+        "gemini",
+        "official"
+      ]
+    },
+    {
+      "id": "hf_blog",
+      "name": "Hugging Face Blog",
+      "toolset": "ai_blogs",
+      "adapter": "rss",
+      "category": "official_blogs",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "tags": [
+        "ai",
+        "huggingface",
+        "open-source",
+        "llm"
+      ]
+    },
+    {
+      "id": "simon_willison",
+      "name": "Simon Willison's Weblog",
+      "toolset": "engineering_blogs",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://simonwillison.net/atom/everything/",
+      "tags": [
+        "ai",
+        "llm",
+        "engineering",
+        "tools"
+      ]
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare Blog",
+      "toolset": "engineering_blogs",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://blog.cloudflare.com/rss/",
+      "tags": [
+        "engineering",
+        "infra",
+        "network",
+        "workers"
+      ]
+    },
+    {
+      "id": "dotnet_blog",
+      "name": ".NET Blog",
+      "toolset": "engineering_blogs",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://devblogs.microsoft.com/dotnet/feed/",
+      "tags": [
+        "dotnet",
+        "csharp",
+        "engineering"
+      ]
+    },
+    {
+      "id": "github_blog",
+      "name": "GitHub Blog",
+      "toolset": "engineering_blogs",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://github.blog/feed/",
+      "tags": [
+        "github",
+        "engineering",
+        "devtools",
+        "security"
+      ]
+    },
+    {
+      "id": "rust_blog",
+      "name": "Rust Blog",
+      "toolset": "engineering_blogs",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://blog.rust-lang.org/feed.xml",
+      "tags": [
+        "rust",
+        "systems",
+        "engineering"
+      ]
+    },
+    {
+      "id": "vercel_blog",
+      "name": "Vercel Blog",
+      "toolset": "engineering_blogs",
+      "adapter": "rss",
+      "category": "engineering",
+      "url": "https://vercel.com/atom",
+      "tags": [
+        "frontend",
+        "typescript",
+        "ai",
+        "engineering"
+      ]
+    },
+    {
+      "id": "cisa_kev",
+      "name": "CISA KEV 在野利用漏洞库",
+      "toolset": "security",
+      "adapter": "cisa_kev",
+      "category": "security",
+      "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "tags": [
+        "cve",
+        "kev",
+        "security",
+        "vulnerability",
+        "cisa"
+      ]
+    },
+    {
+      "id": "ghsa",
+      "name": "GitHub Security Advisories",
+      "toolset": "security",
+      "adapter": "ghsa",
+      "category": "security",
+      "url": "https://api.github.com/advisories?per_page=20&type=reviewed",
+      "tags": [
+        "cve",
+        "ghsa",
+        "security",
+        "advisory",
+        "opensource"
+      ]
+    },
+    {
+      "id": "cisa_advisories",
+      "name": "CISA 网络安全公告",
+      "toolset": "security",
+      "adapter": "rss",
+      "category": "security",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "tags": [
+        "cve",
+        "security",
+        "advisory",
+        "cisa"
+      ]
+    },
+    {
+      "id": "bleeping_computer",
+      "name": "BleepingComputer",
+      "toolset": "security",
+      "adapter": "rss",
+      "category": "security",
+      "url": "https://www.bleepingcomputer.com/feed/",
+      "tags": [
+        "security",
+        "cve",
+        "infosec",
+        "news"
+      ]
+    },
+    {
+      "id": "the_hacker_news",
+      "name": "The Hacker News",
+      "toolset": "security",
+      "adapter": "rss",
+      "category": "security",
+      "url": "https://feeds.feedburner.com/TheHackersNews",
+      "tags": [
+        "security",
+        "cve",
+        "infosec",
+        "news"
+      ]
+    },
+    {
+      "id": "bbc_world",
+      "name": "BBC News World",
+      "toolset": "world_news",
+      "adapter": "rss",
+      "category": "world",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "tags": [
+        "world",
+        "news",
+        "politics",
+        "global"
+      ]
+    },
+    {
+      "id": "cna_asia",
+      "name": "CNA Asia 亚洲新闻台",
+      "toolset": "world_news",
+      "adapter": "rss",
+      "category": "world",
+      "url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511",
+      "tags": [
+        "world",
+        "asia",
+        "sea",
+        "news"
+      ]
+    },
+    {
+      "id": "aljazeera",
+      "name": "Al Jazeera",
+      "toolset": "world_news",
+      "adapter": "rss",
+      "category": "world",
+      "url": "https://www.aljazeera.com/xml/rss/all.xml",
+      "tags": [
+        "world",
+        "news",
+        "global",
+        "geopolitics"
+      ]
+    },
+    {
+      "id": "guardian_world",
+      "name": "The Guardian World",
+      "toolset": "world_news",
+      "adapter": "rss",
+      "category": "world",
+      "url": "https://www.theguardian.com/world/rss",
+      "tags": [
+        "world",
+        "news",
+        "global"
+      ]
+    },
+    {
+      "id": "nhk_world",
+      "name": "NHK 国际新闻",
+      "toolset": "world_news",
+      "adapter": "rss",
+      "category": "world",
+      "url": "https://www3.nhk.or.jp/rss/news/cat6.xml",
+      "tags": [
+        "world",
+        "japan",
+        "asia",
+        "news"
+      ]
+    },
+    {
+      "id": "dw_zh",
+      "name": "德国之声中文网",
+      "toolset": "world_news",
+      "adapter": "rss",
+      "category": "world",
+      "url": "https://rss.dw.com/xml/rss-chi-all",
+      "tags": [
+        "world",
+        "chinese",
+        "news",
+        "global"
+      ]
+    }
+  ]
+}

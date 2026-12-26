@@ -1,0 +1,217 @@
+import path from "node:path";
+
+export const manifest = {
+  schemaVersion: 1,
+  id: "web-fetch",
+  name: "网页抓取与无头浏览器（内置只读）",
+  navLabel: "网页抓取",
+  icon: "globe",
+  description:
+    "支持公开网页抓取与官网/文档读取：默认 HTTP 极速抓取并复用宿主正文清洗与表格提取，遇到 SPA 页面自动回退宿主 CloakBrowser/Chrome 渲染。",
+  category: "research",
+  defaultEnabled: false,
+  secretSlots: [],
+  fields: [
+    {
+      key: "enableBrowserFallback",
+      kind: "boolean",
+      label: "SPA 页面自动回退无头浏览器渲染",
+      default: true,
+    },
+    {
+      key: "browserPath",
+      kind: "text",
+      label: "自定义 CloakBrowser / Chrome 路径（可选）",
+      description: "留空自动优先探测 ~/.cloakbrowser，其次回退系统 Chrome / Edge。",
+      placeholder: "留空自动探测",
+      default: "",
+    },
+    {
+      key: "timeoutSeconds",
+      kind: "number",
+      label: "单次抓取超时（秒）",
+      description: "范围 5–60 秒，包含无头浏览器渲染等待时间。",
+      default: 20,
+      min: 5,
+      max: 60,
+    },
+  ],
+  tools: [
+    {
+      name: "web_fetch",
+      description: "直接抓取已知公开 HTTPS URL 的网页正文与表格（用户给出具体网址时直接调用本工具，勿先 web_search）；找官方文档子页用 docsQuery，核实细节用 focus。",
+      requiredRole: "member",
+      risk: "read",
+      timeoutMs: 30_000,
+      inputSchema: {
+        type: "object",
+        required: ["url"],
+        properties: {
+          url: { type: "string", minLength: 8, maxLength: 2048 },
+          mode: { type: "string", enum: ["auto", "http", "browser"], default: "auto" },
+          maxChars: { type: "integer", minimum: 500, maximum: 30_000, default: 6500 },
+          includeLinks: { type: "boolean", default: false },
+          docsQuery: { type: "string", minLength: 1, maxLength: 80 },
+          focus: { type: "string", minLength: 1, maxLength: 80 },
+        },
+      },
+    },
+    {
+      name: "web_image_inspect",
+      description: "检查公开图片链接的可用性、MIME 类型与字节大小（内置 SSRF 防护）。",
+      requiredRole: "member",
+      risk: "read",
+      timeoutMs: 20_000,
+      inputSchema: {
+        type: "object",
+        required: ["url"],
+        properties: {
+          url: { type: "string", minLength: 8, maxLength: 2048 },
+        },
+      },
+    },
+  ],
+};
+
+function looksLikeSpaShell(rawHtml, extractedText) {
+  if (extractedText.length >= 240) return false;
+  const hasScript = /<script\b/i.test(rawHtml);
+  const hasMountNode =
+    /id=["'](?:root|app|__next|__nuxt|svelte)["']/i.test(rawHtml) ||
+    /enable javascript|loading\.\.\./i.test(rawHtml);
+  return hasScript && (hasMountNode || extractedText.length < 80);
+}
+
+function sliceExcerpt(text, maxChars, focus, host) {
+  if (!focus) {
+    return {
+      focusMatched: false,
+      truncated: text.length > maxChars,
+      content: text.slice(0, maxChars),
+    };
+  }
+  const hit = host.text.findFocus(text, focus);
+  if (!hit) {
+    return {
+      focusMatched: false,
+      truncated: text.length > maxChars,
+      content: text.slice(0, maxChars),
+    };
+  }
+  const start = Math.max(0, hit.index - Math.floor(maxChars / 5));
+  const end = Math.min(text.length, start + maxChars);
+  return {
+    focusMatched: true,
+    truncated: start > 0 || end < text.length,
+    content: `${start > 0 ? "...(truncated)\n" : ""}${text.slice(start, end)}${end < text.length ? "\n...(truncated)" : ""}`,
+  };
+}
+
+export async function check(host, context) {
+  const preferred = typeof context?.config?.browserPath === "string" ? context.config.browserPath : "";
+  const detected = host.browser?.detect(preferred) ?? null;
+  if (detected) {
+    const label = detected.toLowerCase().includes(".cloakbrowser")
+      ? `CloakBrowser (${path.basename(path.dirname(detected))})`
+      : path.basename(detected);
+    return { status: "ok", summary: `无头浏览器可用：${label}` };
+  }
+  return {
+    status: context?.config?.enableBrowserFallback === false ? "ok" : "unavailable",
+    summary: "未检测到本机 CloakBrowser / Chrome / Edge，仅支持 HTTP 静态抓取",
+  };
+}
+
+export async function call(toolName, args, host, context) {
+  const timeoutMs = Math.min(60, Math.max(5, Number(context?.config?.timeoutSeconds ?? 20))) * 1000;
+  const signal = context?.signal;
+
+  if (toolName === "web_image_inspect") {
+    const res = await host.http.fetchPublicBytes(args.url, {
+      timeoutMs,
+      maxBytes: 4 * 1024 * 1024,
+      signal,
+    });
+    const contentType = res.headers["content-type"] ?? "";
+    const ok = res.ok && /^image\//i.test(contentType);
+    return {
+      text: ok
+        ? `图片可访问：${res.url}（${contentType}，${res.bytes.byteLength} 字节）`
+        : `目标不是有效图片或无法访问（HTTP ${res.status}，${contentType}）`,
+      sources: ok ? [{ url: res.url, title: args.url }] : [],
+      data: { url: res.url, status: res.status, contentType, bytes: res.bytes.byteLength, ok },
+    };
+  }
+
+  if (toolName !== "web_fetch") {
+    throw new Error(`Unsupported web-fetch tool: ${toolName}`);
+  }
+
+  const maxChars = args.maxChars ?? (args.focus ? 4500 : 6500);
+  const mode = args.mode ?? "auto";
+  const allowBrowser = context?.config?.enableBrowserFallback !== false && Boolean(host.browser);
+  const browserPath = typeof context?.config?.browserPath === "string" ? context.config.browserPath : undefined;
+
+  if (mode === "browser" && host.browser) {
+    const dom = await host.browser.render(args.url, { browserPath, timeoutMs, signal });
+    const extracted = await host.text.extractReadableHtml(dom, args.url);
+    const sliced = sliceExcerpt(extracted.content, maxChars, args.focus, host);
+    return {
+      text: `${extracted.title ? `${extracted.title}\n` : ""}Source: ${args.url}\n\n${sliced.content}`,
+      sources: [{ url: args.url, title: extracted.title || args.url, snippet: sliced.content.slice(0, 300) }],
+      data: { url: args.url, modeUsed: "browser", ...sliced, title: extracted.title, links: args.includeLinks ? extracted.links : [] },
+    };
+  }
+
+  const res = await host.http.fetchPublic(args.url, {
+    timeoutMs,
+    maxBytes: 2 * 1024 * 1024,
+    signal,
+  });
+  if (!res.ok) {
+    if (mode === "auto" && allowBrowser && (res.status === 403 || res.status === 429) && host.browser.detect(browserPath)) {
+      const dom = await host.browser.render(res.url, { browserPath, timeoutMs, signal });
+      const extracted = await host.text.extractReadableHtml(dom, res.url);
+      const sliced = sliceExcerpt(extracted.content, maxChars, args.focus, host);
+      return {
+        text: `${extracted.title ? `${extracted.title}\n` : ""}Source: ${res.url}\n\n${sliced.content}`,
+        sources: [{ url: res.url, title: extracted.title || res.url, snippet: sliced.content.slice(0, 300) }],
+        data: { url: res.url, modeUsed: "browser", ...sliced, title: extracted.title },
+      };
+    }
+    return { text: `网页抓取失败（HTTP ${res.status}）：${args.url}`, sources: [] };
+  }
+
+  const contentType = (res.headers["content-type"] ?? "").toLowerCase();
+  if (!contentType.includes("html") && !contentType.includes("xhtml")) {
+    const clean = contentType.includes("markdown") ? host.text.sanitizeMarkdown(res.text) : res.text;
+    const sliced = sliceExcerpt(clean, maxChars, args.focus, host);
+    const links = args.docsQuery ? host.text.docsLinks(res.text, res.url, args.docsQuery) : [];
+    return {
+      text: `Source: ${res.url}\n\n${sliced.content}`,
+      sources: [{ url: res.url, title: res.url, snippet: sliced.content.slice(0, 300) }],
+      data: { url: res.url, modeUsed: "http", contentType, ...sliced, links },
+    };
+  }
+
+  let extracted = await host.text.extractReadableHtml(res.text, res.url);
+  let modeUsed = "http";
+  if (mode === "auto" && allowBrowser && looksLikeSpaShell(res.text, extracted.content) && host.browser.detect(browserPath)) {
+    const dom = await host.browser.render(res.url, { browserPath, timeoutMs, signal });
+    extracted = await host.text.extractReadableHtml(dom, res.url);
+    modeUsed = "browser";
+  }
+
+  const sliced = sliceExcerpt(extracted.content, maxChars, args.focus, host);
+  const links = args.docsQuery
+    ? host.text.docsLinks(res.text, res.url, args.docsQuery)
+    : args.includeLinks
+      ? extracted.links.slice(0, 25)
+      : [];
+
+  return {
+    text: `${extracted.title ? `${extracted.title}\n` : ""}Source: ${res.url}\n\n${sliced.content}`,
+    sources: [{ url: res.url, title: extracted.title || res.url, snippet: sliced.content.slice(0, 300) }],
+    data: { url: res.url, modeUsed, title: extracted.title, description: extracted.description, ...sliced, links },
+  };
+}

@@ -1,0 +1,15 @@
+{
+  "name": "agent-platform-extensions",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs all",
+    "validate:skills": "node scripts/validate.mjs skills",
+    "validate:mcp": "node scripts/validate.mjs mcp",
+    "pack:skills": "node scripts/pack.mjs skills",
+    "pack:mcp": "node scripts/pack.mjs mcp"
+  }
+}

@@ -1,0 +1,33 @@
+name: CI
+on:
+  pull_request:
+    paths: ["skills/**", "mcp/**", "schemas/**", "scripts/**", ".github/workflows/**"]
+  push:
+    branches: ["main"]
+    paths: ["skills/**", "mcp/**", "schemas/**", "scripts/**", ".github/workflows/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Validate & dry-pack (<1s, zero deps)
+        run: |
+          node scripts/validate.mjs all
+          node scripts/pack.mjs skills v0.0.0 "$GITHUB_REPOSITORY" /tmp/ext-skills
+          node scripts/pack.mjs mcp v0.0.0 "$GITHUB_REPOSITORY" /tmp/ext-mcp

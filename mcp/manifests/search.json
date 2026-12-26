@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "search",
+  "name": "联网搜索（Exa + Tavily）",
+  "category": "research",
+  "transport": "streamable-http",
+  "secretSlots": [
+    { "key": "exa", "label": "Exa API Key", "managedBy": "main-vault" },
+    { "key": "tavily", "label": "Tavily API Key", "managedBy": "main-vault" }
+  ],
+  "tools": ["web_search"],
+  "migrationStatus": "declaration-ready"
+}

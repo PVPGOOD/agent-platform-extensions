@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "github",
+  "name": "GitHub MCP",
+  "category": "research",
+  "transport": "host-plugin",
+  "secretSlots": [
+    { "key": "github.token", "label": "GitHub Token", "managedBy": "main-vault" }
+  ],
+  "pluginRef": "mcp/plugins/github/index.mjs",
+  "hostToolCount": 16,
+  "pluginTools": [
+    "github_search_repositories",
+    "github_get_file_contents",
+    "github_list_commits",
+    "github_search_issues"
+  ]
+}

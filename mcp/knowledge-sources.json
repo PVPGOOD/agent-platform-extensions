@@ -1,0 +1,491 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "google-ai",
+      "name": "Google AI",
+      "url": "https://blog.google/technology/ai/rss/",
+      "tags": [
+        "AI",
+        "Google",
+        "Gemini"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "deepmind",
+      "name": "Google DeepMind",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "tags": [
+        "AI",
+        "研究"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI Releases",
+      "url": "https://github.com/google-gemini/gemini-cli/releases.atom",
+      "tags": [
+        "AI",
+        "Gemini",
+        "发布"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI News",
+      "url": "https://openai.com/news/rss.xml",
+      "tags": [
+        "AI",
+        "OpenAI",
+        "发布"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "apple-ml",
+      "name": "Apple Machine Learning Research",
+      "url": "https://machinelearning.apple.com/rss.xml",
+      "tags": [
+        "AI",
+        "研究"
+      ],
+      "catalog": "https://github.com/fuxiaoai/tidings-rss"
+    },
+    {
+      "id": "hf",
+      "name": "Hugging Face Blog",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "tags": [
+        "AI",
+        "开源"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "arxiv-cl",
+      "name": "arXiv · Computation and Language",
+      "url": "https://rss.arxiv.org/rss/cs.CL",
+      "tags": [
+        "AI",
+        "论文"
+      ],
+      "catalog": "https://github.com/fuxiaoai/tidings-rss"
+    },
+    {
+      "id": "nature",
+      "name": "Nature",
+      "url": "https://www.nature.com/nature.rss",
+      "tags": [
+        "科学",
+        "论文"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "nasa",
+      "name": "NASA News Releases",
+      "url": "https://www.nasa.gov/news-release/feed/",
+      "tags": [
+        "科学",
+        "航天"
+      ],
+      "catalog": "https://github.com/fuxiaoai/tidings-rss"
+    },
+    {
+      "id": "mit-ai",
+      "name": "MIT News · Artificial Intelligence",
+      "url": "https://news.mit.edu/rss/topic/artificial-intelligence2",
+      "tags": [
+        "AI",
+        "研究"
+      ],
+      "catalog": "https://github.com/fuxiaoai/tidings-rss"
+    },
+    {
+      "id": "node",
+      "name": "Node.js Blog",
+      "url": "https://nodejs.org/en/feed/blog.xml",
+      "tags": [
+        "工程",
+        "Node.js",
+        "发布"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "rust",
+      "name": "Rust Blog",
+      "url": "https://blog.rust-lang.org/feed.xml",
+      "tags": [
+        "工程",
+        "Rust",
+        "发布"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "go",
+      "name": "Go Blog",
+      "url": "https://go.dev/blog/feed.atom",
+      "tags": [
+        "工程",
+        "Go"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "react",
+      "name": "React Blog",
+      "url": "https://react.dev/rss.xml",
+      "tags": [
+        "前端",
+        "React"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "chrome",
+      "name": "Chrome for Developers",
+      "url": "https://developer.chrome.com/blog/feed.xml",
+      "tags": [
+        "前端",
+        "浏览器"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "github",
+      "name": "GitHub Changelog",
+      "url": "https://github.blog/changelog/feed/",
+      "tags": [
+        "工程",
+        "GitHub",
+        "发布"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare Blog",
+      "url": "https://blog.cloudflare.com/rss/",
+      "tags": [
+        "工程",
+        "Cloudflare",
+        "网络",
+        "安全"
+      ],
+      "catalog": "https://github.com/tuan3w/awesome-tech-rss"
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe Blog",
+      "url": "https://stripe.com/blog/feed.rss",
+      "tags": [
+        "工程",
+        "产品"
+      ],
+      "catalog": "https://github.com/tuan3w/awesome-tech-rss"
+    },
+    {
+      "id": "slack",
+      "name": "Slack Engineering",
+      "url": "https://slack.engineering/feed",
+      "tags": [
+        "工程",
+        "架构"
+      ],
+      "catalog": "https://github.com/tuan3w/awesome-tech-rss"
+    },
+    {
+      "id": "julia",
+      "name": "Julia Evans",
+      "url": "https://jvns.ca/atom.xml",
+      "tags": [
+        "工程",
+        "开发工具"
+      ],
+      "catalog": "https://github.com/tuan3w/awesome-tech-rss"
+    },
+    {
+      "id": "www",
+      "name": "Web Browser Engineering",
+      "url": "https://browser.engineering/rss.xml",
+      "tags": [
+        "前端",
+        "浏览器"
+      ],
+      "catalog": "https://github.com/tuan3w/awesome-tech-rss"
+    },
+    {
+      "id": "ruanyifeng",
+      "name": "阮一峰科技爱好者周刊",
+      "url": "https://www.ruanyifeng.com/blog/atom.xml",
+      "tags": [
+        "科技",
+        "中文"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "sspai",
+      "name": "少数派",
+      "url": "https://sspai.com/feed",
+      "tags": [
+        "科技",
+        "产品",
+        "中文"
+      ],
+      "catalog": "https://github.com/fuxiaoai/tidings-rss"
+    },
+    {
+      "id": "bbc-world",
+      "name": "BBC World News",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "tags": [
+        "国际",
+        "报道"
+      ],
+      "catalog": "https://github.com/fuxiaoai/tidings-rss"
+    },
+    {
+      "id": "krebs",
+      "name": "Krebs on Security",
+      "url": "https://krebsonsecurity.com/feed/",
+      "tags": [
+        "安全",
+        "报道"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "smashing",
+      "name": "Smashing Magazine",
+      "url": "https://www.smashingmagazine.com/feed/",
+      "tags": [
+        "前端",
+        "设计"
+      ],
+      "catalog": "https://github.com/fuxiaoai/tidings-rss"
+    },
+    {
+      "id": "ars",
+      "name": "Ars Technica",
+      "url": "https://feeds.arstechnica.com/arstechnica/index",
+      "tags": [
+        "科技",
+        "报道"
+      ],
+      "catalog": "https://github.com/JackyST0/awesome-rsshub-routes"
+    },
+    {
+      "id": "cloudflare-workers-ai",
+      "name": "Cloudflare Workers AI Changelog",
+      "url": "https://developers.cloudflare.com/changelog/rss/workers-ai.xml",
+      "tags": [
+        "Cloudflare",
+        "AI",
+        "变更日志"
+      ],
+      "catalog": "https://developers.cloudflare.com/changelog/"
+    },
+    {
+      "id": "cloudflare-ai-gateway",
+      "name": "Cloudflare AI Gateway Changelog",
+      "url": "https://developers.cloudflare.com/changelog/rss/ai-gateway.xml",
+      "tags": [
+        "Cloudflare",
+        "AI",
+        "变更日志"
+      ],
+      "catalog": "https://developers.cloudflare.com/changelog/"
+    },
+    {
+      "id": "csharp-blog",
+      "name": "Microsoft .NET Blog · C#",
+      "url": "https://devblogs.microsoft.com/dotnet/category/csharp/feed/",
+      "tags": [
+        "Microsoft",
+        "C#",
+        ".NET",
+        "发布"
+      ],
+      "catalog": "https://devblogs.microsoft.com/dotnet/category/csharp/"
+    },
+    {
+      "id": "dotnet-sdk",
+      "name": ".NET SDK Releases",
+      "url": "https://github.com/dotnet/sdk/releases.atom",
+      "tags": [
+        "Microsoft",
+        ".NET",
+        "发布"
+      ],
+      "catalog": "https://github.com/dotnet/sdk/releases"
+    },
+    {
+      "id": "vertex-ai",
+      "name": "Google Vertex AI Release Notes",
+      "url": "https://docs.cloud.google.com/feeds/generative-ai-on-vertex-ai-release-notes.xml",
+      "tags": [
+        "Google",
+        "Gemini",
+        "AI",
+        "变更日志"
+      ],
+      "catalog": "https://docs.cloud.google.com/vertex-ai/generative-ai/docs/release-notes"
+    },
+    {
+      "id": "codex",
+      "name": "OpenAI Codex Releases",
+      "url": "https://github.com/openai/codex/releases.atom",
+      "tags": [
+        "OpenAI",
+        "Codex",
+        "发布"
+      ],
+      "catalog": "https://github.com/openai/codex/releases"
+    },
+    {
+      "id": "claude-code",
+      "name": "Anthropic Claude Code Releases",
+      "url": "https://github.com/anthropics/claude-code/releases.atom",
+      "tags": [
+        "Anthropic",
+        "Claude",
+        "发布"
+      ],
+      "catalog": "https://github.com/anthropics/claude-code/releases"
+    },
+    {
+      "id": "deepseek-v3",
+      "name": "DeepSeek V3 Releases",
+      "url": "https://github.com/deepseek-ai/DeepSeek-V3/releases.atom",
+      "tags": [
+        "DeepSeek",
+        "AI",
+        "发布"
+      ],
+      "catalog": "https://github.com/deepseek-ai/DeepSeek-V3/releases"
+    },
+    {
+      "id": "opencode-releases",
+      "name": "OpenCode Releases",
+      "url": "https://github.com/anomalyco/opencode/releases.atom",
+      "tags": [
+        "OpenCode",
+        "发布"
+      ],
+      "catalog": "https://github.com/anomalyco/opencode/releases"
+    },
+    {
+      "id": "cloudflare-status",
+      "name": "Cloudflare Status",
+      "url": "https://www.cloudflarestatus.com/history.atom",
+      "tags": [
+        "Cloudflare",
+        "状态"
+      ],
+      "catalog": "https://www.cloudflarestatus.com/"
+    },
+    {
+      "id": "azure-status",
+      "name": "Azure Status",
+      "url": "https://azure.status.microsoft/en-us/status/feed/",
+      "tags": [
+        "Microsoft",
+        "Azure",
+        "状态"
+      ],
+      "catalog": "https://azure.status.microsoft/en-us/status/"
+    },
+    {
+      "id": "google-cloud-status",
+      "name": "Google Cloud Service Health",
+      "url": "https://status.cloud.google.com/en/feed.atom",
+      "tags": [
+        "Google",
+        "Google Cloud",
+        "状态"
+      ],
+      "catalog": "https://status.cloud.google.com/"
+    },
+    {
+      "id": "openai-status",
+      "name": "OpenAI Status",
+      "url": "https://status.openai.com/history.atom",
+      "tags": [
+        "OpenAI",
+        "ChatGPT",
+        "状态"
+      ],
+      "catalog": "https://status.openai.com/"
+    },
+    {
+      "id": "claude-status",
+      "name": "Anthropic Claude Status",
+      "url": "https://status.claude.com/history.atom",
+      "tags": [
+        "Anthropic",
+        "Claude",
+        "状态"
+      ],
+      "catalog": "https://status.claude.com/"
+    },
+    {
+      "id": "deepseek-status",
+      "name": "DeepSeek Status",
+      "url": "https://status.deepseek.com/history.atom",
+      "tags": [
+        "DeepSeek",
+        "状态"
+      ],
+      "catalog": "https://status.deepseek.com/"
+    },
+    {
+      "id": "github-status",
+      "name": "GitHub Status",
+      "url": "https://www.githubstatus.com/history.atom",
+      "tags": [
+        "GitHub",
+        "状态"
+      ],
+      "catalog": "https://www.githubstatus.com/"
+    },
+    {
+      "id": "avalonia-blog",
+      "name": "Avalonia UI Blog",
+      "url": "https://avaloniaui.net/blog/rss.xml",
+      "tags": [
+        "Avalonia",
+        ".NET",
+        "工程"
+      ],
+      "catalog": "https://avaloniaui.net/blog"
+    },
+    {
+      "id": "avalonia-releases",
+      "name": "Avalonia UI Releases",
+      "url": "https://github.com/AvaloniaUI/Avalonia/releases.atom",
+      "tags": [
+        "Avalonia",
+        ".NET",
+        "发布"
+      ],
+      "catalog": "https://github.com/AvaloniaUI/Avalonia/releases"
+    },
+    {
+      "id": "grok-status",
+      "name": "xAI / Grok Status",
+      "url": "https://status.x.ai/feed.xml",
+      "tags": [
+        "xAI",
+        "Grok",
+        "状态"
+      ],
+      "catalog": "https://status.x.ai/"
+    }
+  ]
+}

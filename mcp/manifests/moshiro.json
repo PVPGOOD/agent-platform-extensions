@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "moshiro",
+  "name": "Moshiro MCP",
+  "category": "external",
+  "transport": "streamable-http",
+  "secretSlots": [
+    { "key": "token", "label": "Moshiro API Key", "managedBy": "main-vault" }
+  ],
+  "tools": [],
+  "migrationStatus": "declaration-ready"
+}

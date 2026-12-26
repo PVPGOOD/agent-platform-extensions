@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Platform Official MCP Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "servers"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "servers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "docsOrigin", "fixedArguments", "tools"],
+        "properties": {
+          "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "docsOrigin": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "fixedArguments": {
+            "type": "object",
+            "additionalProperties": { "type": ["string", "number", "boolean"] }
+          },
+          "tools": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["description", "fingerprint", "required", "properties"],
+              "properties": {
+                "description": { "type": "string", "minLength": 1, "maxLength": 1024 },
+                "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                "required": { "type": "array", "items": { "type": "string" }, "maxItems": 16 },
+                "properties": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

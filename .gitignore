@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release-assets/
+*.tar.gz
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*

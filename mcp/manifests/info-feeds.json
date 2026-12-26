@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "info-feeds",
+  "name": "资讯与维基百科",
+  "category": "research",
+  "transport": "streamable-http",
+  "secretSlots": [],
+  "catalogRef": "mcp/feeds-catalog.json",
+  "tools": ["info_digest", "info_search", "wiki_lookup"],
+  "migrationStatus": "catalog-migrated"
+}
