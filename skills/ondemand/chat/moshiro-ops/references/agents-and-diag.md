@@ -19,8 +19,8 @@
 
 ## 变更与调度操作（需确认目标与影响）
 
-- **节点生命周期**：`agents_create`（预登记并返回 15 分钟一次性安装指令）、`agents_update`（改探测地址/端口、带宽/并发、暂停或禁用并即时同步 WSS）、`agents_rotate_token`（重签认领令牌）、`agents_trigger_update`（下发节点自更新指令）。
-- **互测与诊断任务**：`agents_task_create`、`agents_task_run_now`、`agents_task_toggle`、`agents_diag_task_create`、`agents_diag_task_toggle`。
+- **节点生命周期**：`agents_create`（预登记并返回 15 分钟一次性安装指令）、`agents_update`（改名称、探测地址/端口、带宽/并发、暂停或禁用并即时同步 WSS）、`agents_rotate_token`（重签认领令牌）、`agents_trigger_update`（下发节点自更新指令）、`agents_uninstall`（远程无残留卸载并吊销凭据）、`agents_delete`（删除节点记录并吊销凭据）。
+- **互测与诊断任务**：`agents_task_create`、`agents_task_update`、`agents_task_delete`、`agents_task_run_now`、`agents_task_toggle`、`agents_diag_task_create`、`agents_diag_task_toggle`。
 
 ## 汇报要点
 
