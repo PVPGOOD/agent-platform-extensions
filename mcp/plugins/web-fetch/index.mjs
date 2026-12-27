@@ -9,7 +9,7 @@ export const manifest = {
   description:
     "支持公开网页抓取与官网/文档读取：默认 HTTP 极速抓取并复用宿主正文清洗与表格提取，遇到 SPA 页面自动回退宿主 CloakBrowser/Chrome 渲染。",
   category: "research",
-  defaultEnabled: false,
+  defaultEnabled: true,
   secretSlots: [],
   fields: [
     {
