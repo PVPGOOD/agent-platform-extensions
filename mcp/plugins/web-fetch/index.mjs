@@ -50,10 +50,10 @@ export const manifest = {
         properties: {
           url: { type: "string", minLength: 8, maxLength: 2048 },
           mode: { type: "string", enum: ["auto", "http", "browser"], default: "auto" },
-          maxChars: { type: "integer", minimum: 500, maximum: 30_000, default: 6500 },
+          maxChars: { type: "integer", minimum: 100, maximum: 30_000, default: 6500 },
           includeLinks: { type: "boolean", default: false },
-          docsQuery: { type: "string", minLength: 1, maxLength: 80 },
-          focus: { type: "string", minLength: 1, maxLength: 80 },
+          docsQuery: { type: "string", minLength: 1, maxLength: 200 },
+          focus: { type: "string", minLength: 1, maxLength: 200 },
         },
       },
     },
@@ -237,7 +237,13 @@ async function executeCall(toolName, args, host, context) {
     throw new Error(`Unsupported web-fetch tool: ${toolName}`);
   }
 
-  const maxChars = args.maxChars ?? (args.focus ? 4500 : 6500);
+  const focus =
+    typeof args.focus === "string" && args.focus.trim() ? args.focus.trim().slice(0, 80) : undefined;
+  const docsQuery =
+    typeof args.docsQuery === "string" && args.docsQuery.trim()
+      ? args.docsQuery.trim().slice(0, 80)
+      : undefined;
+  const maxChars = Math.max(500, Math.min(30_000, Number(args.maxChars ?? (focus ? 4500 : 6500))));
   const mode = args.mode ?? "auto";
   const allowBrowser = context?.config?.enableBrowserFallback !== false && Boolean(host.browser);
   const browserPath = typeof context?.config?.browserPath === "string" ? context.config.browserPath : undefined;
@@ -245,7 +251,7 @@ async function executeCall(toolName, args, host, context) {
   if (mode === "browser" && host.browser) {
     const dom = await host.browser.render(args.url, { browserPath, timeoutMs, signal });
     const extracted = await host.text.extractReadableHtml(dom, args.url);
-    const sliced = sliceExcerpt(extracted.content, maxChars, args.focus, host);
+    const sliced = sliceExcerpt(extracted.content, maxChars, focus, host);
     return {
       text: `${extracted.title ? `${extracted.title}\n` : ""}Source: ${args.url}\n\n${sliced.content}`,
       sources: [{ url: args.url, title: extracted.title || args.url, snippet: sliced.content.slice(0, 300) }],
@@ -262,7 +268,7 @@ async function executeCall(toolName, args, host, context) {
     if (mode === "auto" && allowBrowser && (res.status === 403 || res.status === 429) && host.browser.detect(browserPath)) {
       const dom = await host.browser.render(res.url, { browserPath, timeoutMs, signal });
       const extracted = await host.text.extractReadableHtml(dom, res.url);
-      const sliced = sliceExcerpt(extracted.content, maxChars, args.focus, host);
+      const sliced = sliceExcerpt(extracted.content, maxChars, focus, host);
       return {
         text: `${extracted.title ? `${extracted.title}\n` : ""}Source: ${res.url}\n\n${sliced.content}`,
         sources: [{ url: res.url, title: extracted.title || res.url, snippet: sliced.content.slice(0, 300) }],
@@ -290,8 +296,8 @@ async function executeCall(toolName, args, host, context) {
   }
   if (!contentType.includes("html") && !contentType.includes("xhtml")) {
     const clean = contentType.includes("markdown") ? host.text.sanitizeMarkdown(res.text) : res.text;
-    const sliced = sliceExcerpt(clean, maxChars, args.focus, host);
-    const links = args.docsQuery ? host.text.docsLinks(res.text, res.url, args.docsQuery) : [];
+    const sliced = sliceExcerpt(clean, maxChars, focus, host);
+    const links = docsQuery ? host.text.docsLinks(res.text, res.url, docsQuery) : [];
     return {
       text: `Source: ${res.url}\n\n${sliced.content}`,
       sources: [{ url: res.url, title: res.url, snippet: sliced.content.slice(0, 300) }],
@@ -307,9 +313,9 @@ async function executeCall(toolName, args, host, context) {
     modeUsed = "browser";
   }
 
-  const sliced = sliceExcerpt(extracted.content, maxChars, args.focus, host);
-  const links = args.docsQuery
-    ? host.text.docsLinks(res.text, res.url, args.docsQuery)
+  const sliced = sliceExcerpt(extracted.content, maxChars, focus, host);
+  const links = docsQuery
+    ? host.text.docsLinks(res.text, res.url, docsQuery)
     : args.includeLinks
       ? extracted.links.slice(0, 25)
       : [];

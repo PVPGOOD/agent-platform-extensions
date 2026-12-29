@@ -38,9 +38,9 @@ export const manifest = {
       timeoutMs: 16_000,
       inputSchema: {
         type: "object",
-        required: ["query"],
         properties: {
           query: { type: "string", minLength: 2, maxLength: 400 },
+          q: { type: "string", minLength: 2, maxLength: 400 },
           provider: { type: "string", enum: ["auto", "exa", "tavily"], default: "auto" },
           limit: { type: "integer", minimum: 1, maximum: 12 },
           maxResults: { type: "integer", minimum: 1, maximum: 12 },
@@ -554,7 +554,10 @@ export async function call(toolName, args, host, context) {
     throw new Error(`Unsupported search tool: ${toolName}`);
   }
   const signal = context?.signal;
-  const query = String(args.query ?? "").trim();
+  const query = String(args.query ?? args.q ?? "").trim();
+  if (query.length < 2) {
+    throw new Error("web_search 缺少有效检索关键词 query（至少 2 个字符）");
+  }
   const domains = normalizeDomains(args.domains);
   const filters = resolveFilters(args);
   if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
