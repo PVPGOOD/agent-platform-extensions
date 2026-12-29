@@ -2,7 +2,7 @@
 name: repository-assessment
 kind: ondemand
 resumeHint: 复用 cwd 与 HEAD，历史用一次 profile（含 maintenance / busFactor / recentFocus），结构与 CI/测试用一次 repo_topology（含 hygiene）。
-agents: [worker.heavy]
+agents: [worker.fast, worker.heavy]
 title: 仓库评估与历史复用
 description: 快速了解仓库全貌：并发采集 git_insights(profile)、repo_topology(含 hygiene/CI/测试)、README 与按需 recent_commits，支持多路快层扇出 + 重推理层深度裁决，以客观事实和高密度表格呈现。
 ---
