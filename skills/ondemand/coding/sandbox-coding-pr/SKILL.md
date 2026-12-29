@@ -1,7 +1,7 @@
 ---
 name: sandbox-coding-pr
 kind: ondemand
-agents: [coding.specialist]
+agents: [worker.heavy]
 title: 沙箱编程、测试与 GitHub PR
 description: 仅在明确要求准备特性分支或提交 PR 时读取，普通本地修复不使用
 ---

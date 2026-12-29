@@ -366,6 +366,14 @@ export async function check(host) {
   }
 }
 
+function ghError(message, status) {
+  return {
+    text: message,
+    sources: [],
+    data: { isError: true, error: message, ...(status !== undefined ? { status } : {}) },
+  };
+}
+
 export async function call(toolName, args, host, context) {
   const signal = context?.signal;
   const enc = encodeURIComponent;
@@ -389,7 +397,7 @@ export async function call(toolName, args, host, context) {
       },
     );
     if (!res.ok) {
-      return { text: `创建 GitHub PR 失败（HTTP ${res.status}）: ${res.text.slice(0, 300)}`, sources: [] };
+      return ghError(`创建 GitHub PR 失败（HTTP ${res.status}）: ${res.text.slice(0, 300)}`, res.status);
     }
     const data = res.json();
     const out = {
@@ -412,7 +420,7 @@ export async function call(toolName, args, host, context) {
     if (!res.ok && res.status === 404 && args.type !== "org" && args.type !== "user") {
       res = await ghGet(`/users/${enc(args.owner)}/repos?sort=pushed&per_page=${limit}`, host, signal);
     }
-    if (!res.ok) return { text: `读取仓库列表失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`读取仓库列表失败（HTTP ${res.status}）`, res.status);
     const repos = (res.json() ?? []).slice(0, limit).map((r) => ({
       fullName: r.full_name,
       description: r.description ?? "",
@@ -436,7 +444,7 @@ export async function call(toolName, args, host, context) {
         ? ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/readme`, host, signal)
         : Promise.resolve(null),
     ]);
-    if (!repoRes.ok) return { text: `获取仓库信息失败（HTTP ${repoRes.status}）`, sources: [] };
+    if (!repoRes.ok) return ghError(`获取仓库信息失败（HTTP ${repoRes.status}）`, repoRes.status);
     const repo = repoRes.json();
     const readme =
       readmeRes?.ok && readmeRes.json()?.encoding === "base64"
@@ -446,6 +454,9 @@ export async function call(toolName, args, host, context) {
       fullName: repo.full_name,
       description: repo.description ?? "",
       defaultBranch: repo.default_branch,
+      createdAt: repo.created_at ?? null,
+      pushedAt: repo.pushed_at ?? null,
+      archived: Boolean(repo.archived),
       stars: repo.stargazers_count,
       forks: repo.forks_count,
       openIssues: repo.open_issues_count,
@@ -467,7 +478,7 @@ export async function call(toolName, args, host, context) {
       ghGet(`${base}/commits?per_page=${args.recentCommits ?? 15}`, host, signal),
       ghGet(`${base}/releases?per_page=3`, host, signal),
     ]);
-    if (!repoRes.ok) return { text: `获取仓库摘要失败（HTTP ${repoRes.status}）`, sources: [] };
+    if (!repoRes.ok) return ghError(`获取仓库摘要失败（HTTP ${repoRes.status}）`, repoRes.status);
     const repo = repoRes.json();
     const commits = commitsRes.ok ? (commitsRes.json() ?? []).slice(0, 10) : [];
     const latestRel = relRes.ok ? (relRes.json() ?? [])[0] : null;
@@ -494,7 +505,7 @@ export async function call(toolName, args, host, context) {
     const safePath = String(args.path ?? "").replace(/^\/+/, "").split("/").filter((s) => s && s !== "..").map(enc).join("/");
     const query = args.ref ? `?ref=${enc(args.ref)}` : "";
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/contents/${safePath}${query}`, host, signal);
-    if (!res.ok) return { text: `读取路径失败（HTTP ${res.status}）：${safePath || "/"}`, sources: [] };
+    if (!res.ok) return ghError(`读取路径失败（HTTP ${res.status}）：${safePath || "/"}`, res.status);
     const data = res.json();
     if (Array.isArray(data)) {
       const entries = data.map((e) => ({ name: e.name, path: e.path, type: e.type, size: e.size }));
@@ -514,7 +525,7 @@ export async function call(toolName, args, host, context) {
 
   if (toolName === "github_list_branches") {
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/branches?per_page=${args.limit ?? 30}`, host, signal);
-    if (!res.ok) return { text: `获取分支失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取分支失败（HTTP ${res.status}）`, res.status);
     const items = (res.json() ?? []).map((b) => ({ name: b.name, sha: String(b.commit?.sha ?? "").slice(0, 7), protected: Boolean(b.protected) }));
     return { text: items.map((b) => `- ${b.name} (${b.sha})${b.protected ? " [protected]" : ""}`).join("\n"), sources: [], data: items };
   }
@@ -525,7 +536,7 @@ export async function call(toolName, args, host, context) {
     if (args.since) p.set("since", args.since);
     if (args.until) p.set("until", args.until);
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/commits?${p}`, host, signal);
-    if (!res.ok) return { text: `获取提交记录失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取提交记录失败（HTTP ${res.status}）`, res.status);
     const items = (res.json() ?? []).map((c) => ({
       sha: String(c.sha ?? "").slice(0, 7),
       author: c.commit?.author?.name ?? c.author?.login ?? "unknown",
@@ -542,7 +553,7 @@ export async function call(toolName, args, host, context) {
 
   if (toolName === "github_get_commit") {
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/commits/${enc(args.sha)}`, host, signal);
-    if (!res.ok) return { text: `获取 commit 失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取 commit 失败（HTTP ${res.status}）`, res.status);
     const c = res.json();
     const files = (c.files ?? []).slice(0, 30).map((f) => ({
       filename: f.filename,
@@ -560,7 +571,7 @@ export async function call(toolName, args, host, context) {
 
   if (toolName === "github_list_releases") {
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/releases?per_page=${args.limit ?? 10}`, host, signal);
-    if (!res.ok) return { text: `获取 Releases 失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取 Releases 失败（HTTP ${res.status}）`, res.status);
     const items = (res.json() ?? []).map((r) => ({
       tagName: r.tag_name,
       name: r.name,
@@ -579,7 +590,7 @@ export async function call(toolName, args, host, context) {
     const p = new URLSearchParams({ q: args.query, per_page: String(args.limit ?? 10) });
     if (args.sort) p.set("sort", args.sort);
     const res = await ghGet(`/search/repositories?${p}`, host, signal);
-    if (!res.ok) return { text: `搜索仓库失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`搜索仓库失败（HTTP ${res.status}）`, res.status);
     const items = (res.json()?.items ?? []).map((r) => ({
       fullName: r.full_name,
       description: r.description ?? "",
@@ -596,14 +607,34 @@ export async function call(toolName, args, host, context) {
   if (toolName === "github_search_code") {
     const p = new URLSearchParams({ q: args.query, per_page: String(args.limit ?? 10) });
     const res = await ghGet(`/search/code?${p}`, host, signal, "application/vnd.github.text-match+json");
-    if (!res.ok) return { text: `代码搜索失败（HTTP ${res.status}，通常需要配置 Token）`, sources: [] };
+    if (!res.ok) {
+      return ghError(`代码搜索失败（HTTP ${res.status}，通常需要配置 Token）`, res.status);
+    }
     const items = (res.json()?.items ?? []).map((it) => ({
       repo: it.repository?.full_name,
       path: it.path,
       htmlUrl: it.html_url,
+      fragments: Array.isArray(it.text_matches)
+        ? it.text_matches
+            .map((m) => String(m?.fragment ?? "").trim())
+            .filter(Boolean)
+            .slice(0, 3)
+            .map((f) => f.slice(0, 300))
+        : [],
     }));
+    if (!items.length) {
+      const note =
+        "GitHub 代码搜索未命中（GitHub 索引仅覆盖默认分支且部分仓库/新改动可能未建索引，不可据此断定符号或配置项不存在；请直接读取目标文件或使用本地工作区检索源码）。";
+      return { text: note, sources: [], data: { items: [], indexLimitation: note } };
+    }
     return {
-      text: items.map((it) => `- ${it.repo}: ${it.path}`).join("\n"),
+      text: items
+        .map((it) =>
+          it.fragments.length
+            ? `- ${it.repo}: ${it.path}\n  ${it.fragments[0]}`
+            : `- ${it.repo}: ${it.path}`,
+        )
+        .join("\n"),
       sources: items.map((it) => ({ url: it.htmlUrl, title: `${it.repo}/${it.path}` })),
       data: items,
     };
@@ -617,7 +648,7 @@ export async function call(toolName, args, host, context) {
     });
     if (args.labels) p.set("labels", args.labels);
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/issues?${p}`, host, signal);
-    if (!res.ok) return { text: `获取 Issues 失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取 Issues 失败（HTTP ${res.status}）`, res.status);
     const items = (res.json() ?? []).filter((it) => !it.pull_request).slice(0, args.limit ?? 20).map((it) => ({
       number: it.number,
       title: it.title,
@@ -637,7 +668,7 @@ export async function call(toolName, args, host, context) {
       ghGet(base, host, signal),
       args.includeComments !== false ? ghGet(`${base}/comments?per_page=20`, host, signal) : Promise.resolve(null),
     ]);
-    if (!res.ok) return { text: `获取 Issue 失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取 Issue 失败（HTTP ${res.status}）`, res.status);
     const it = res.json();
     const comments = commentsRes?.ok ? (commentsRes.json() ?? []).map((c) => ({ author: c.user?.login, body: String(c.body ?? "").slice(0, 800) })) : [];
     return {
@@ -655,7 +686,7 @@ export async function call(toolName, args, host, context) {
     });
     if (args.base) p.set("base", args.base);
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/pulls?${p}`, host, signal);
-    if (!res.ok) return { text: `获取 PR 列表失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取 PR 列表失败（HTTP ${res.status}）`, res.status);
     const items = (res.json() ?? []).map((pr) => ({
       number: pr.number,
       title: pr.title,
@@ -678,7 +709,7 @@ export async function call(toolName, args, host, context) {
       ghGet(base, host, signal),
       args.includeFiles !== false ? ghGet(`${base}/files?per_page=30`, host, signal) : Promise.resolve(null),
     ]);
-    if (!prRes.ok) return { text: `获取 PR 失败（HTTP ${prRes.status}）`, sources: [] };
+    if (!prRes.ok) return ghError(`获取 PR 失败（HTTP ${prRes.status}）`, prRes.status);
     const pr = prRes.json();
     const files = filesRes?.ok
       ? (filesRes.json() ?? []).map((f) => ({
@@ -698,7 +729,7 @@ export async function call(toolName, args, host, context) {
 
   if (toolName === "github_list_workflows") {
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/actions/workflows?per_page=${args.limit ?? 30}`, host, signal);
-    if (!res.ok) return { text: `获取工作流失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取工作流失败（HTTP ${res.status}）`, res.status);
     const items = (res.json()?.workflows ?? []).map((wf) => ({ id: wf.id, name: wf.name, path: wf.path, state: wf.state, htmlUrl: wf.html_url }));
     return { text: items.map((w) => `- ${w.name} (${w.path}) [${w.state}]`).join("\n"), sources: [], data: items };
   }
@@ -711,7 +742,7 @@ export async function call(toolName, args, host, context) {
       ? `/repos/${enc(args.owner)}/${enc(args.repo)}/actions/workflows/${enc(args.workflowId)}/runs?${p}`
       : `/repos/${enc(args.owner)}/${enc(args.repo)}/actions/runs?${p}`;
     const res = await ghGet(ep, host, signal);
-    if (!res.ok) return { text: `获取运行记录失败（HTTP ${res.status}）`, sources: [] };
+    if (!res.ok) return ghError(`获取运行记录失败（HTTP ${res.status}）`, res.status);
     const items = (res.json()?.workflow_runs ?? []).map((run) => ({
       id: run.id,
       name: run.name,

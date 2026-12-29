@@ -2,7 +2,7 @@
 name: execution-planning
 kind: ondemand
 resumeHint: 先验收再排依赖，同源一次取数，预留验证，证据齐备就交付。
-agents: [coding.specialist, research.agent]
+agents: [worker.heavy, worker.fast]
 title: 分步规划与失败恢复
 description: 跨步骤依赖、重复失败或预算不足，需要重排取证和验证顺序时读取
 ---

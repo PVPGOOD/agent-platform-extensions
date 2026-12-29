@@ -2,7 +2,7 @@
 name: workspace-verification
 kind: ondemand
 resumeHint: 同一相对 cwd 复跑原命令，核对真实退出码，未执行明确说明。
-agents: [coding.specialist]
+agents: [worker.heavy]
 title: 运行测试与验证结果
 description: 运行构建、复现失败、验证补丁或处理测试目录与退出码时读取
 ---

@@ -1,7 +1,7 @@
 ---
 name: code-review-audit
 kind: ondemand
-agents: [chat.main, coding.specialist]
+agents: [chat.main, worker.heavy]
 title: 代码审查与安全边界审计
 description: 需要评审 PR/Diff、排查安全漏洞（SSRF/注入/越权/信息泄露）、并发竞态或资源泄漏时读取
 ---

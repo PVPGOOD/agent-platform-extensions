@@ -2,7 +2,7 @@
 name: workspace-coding
 kind: ondemand
 resumeHint: 核对缓存，必要时 sandbox_git_prepare(repo,cwd)，只读不传 branch。
-agents: [coding.specialist]
+agents: [worker.heavy]
 title: 工作区源码同步、架构拓扑与调用链
 description: 需要同步源码、分析项目架构拓扑、符号引用或调用链时读取
 ---
@@ -10,7 +10,7 @@ description: 需要同步源码、分析项目架构拓扑、符号引用或调�
 # 工作区源码同步、架构拓扑与调用链分析指南
 
 ## 仓库同步与快速项目探查
-- 全部工作区工具位于懒加载分组 `sandbox`，按需用 `tool_discover(group="sandbox")` 确认参数，多步分析可用 `tool_exec`（命名空间 `sandbox.*`）一次并行完成并在内存中汇总。
+- 全部工作区工具位于 `sandbox` 分组，参数不明时按需查询签名；多步独立只读分析优先同轮并发或脚本批量汇总，减少串行往返。
 - 已知 GitHub 仓库且需要读源码时，复用已确认的仓库和快照。仅在未缓存或确需更新时调用 `sandbox_git_prepare(repo=..., cwd=...)`（只读分析省略 `branch`，即同步最新主干），后续沿用返回的 `cwd`。
 - **快速摸清项目架构、核心模块与调用链**：
   - `sandbox_repo_topology(cwd)`：一键产出目录树、核心高扇入模块排行（`coreModules`）、**纯文本 `asciiTopology` 依赖图**与 Mermaid 图。

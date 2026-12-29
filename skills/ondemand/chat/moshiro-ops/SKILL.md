@@ -1,7 +1,7 @@
 ---
 name: moshiro-ops
 kind: ondemand
-agents: [chat.main]
+agents: [worker.fast, worker.heavy]
 title: Moshiro VPS 探针、部署与运维指南
 description: 当 owner 或 admin 询问 VPS 状态、运维情况、部署状态、探针/节点在线与监控、母鸡超售/延迟评估、CPU 飙升或卡顿根因排查、进程快照、双向互测（H1/H2/H3/TCP/QUIC）、Ping/Trace/DNS/PMTU 诊断、流量审计、通知配置或版本更新时读取；普通 member 不适用
 ---

@@ -2,7 +2,7 @@
 name: github-workspace-research
 kind: ondemand
 resumeHint: 用 profile 查历史，直接核对相关源码、失败路径与测试。
-agents: [research.agent, coding.specialist]
+agents: [worker.fast, worker.heavy]
 title: GitHub 与热点项目沙箱调研
 description: 复杂项目演进、架构或源码核实的补充指南，常规 profile 无需加载
 ---

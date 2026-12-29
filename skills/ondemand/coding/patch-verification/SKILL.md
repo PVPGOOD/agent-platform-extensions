@@ -2,7 +2,7 @@
 name: patch-verification
 kind: ondemand
 resumeHint: 相对 path，用 edits:[{target,replacement}] 精确替换，保留用户改动。
-agents: [coding.specialist]
+agents: [worker.heavy]
 title: 精确补丁与失败恢复
 description: 修改现有源码、精确替换或处理补丁冲突时读取
 ---

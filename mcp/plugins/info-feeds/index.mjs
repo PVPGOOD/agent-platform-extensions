@@ -138,6 +138,7 @@ export const manifest = {
 };
 
 const feedCache = new Map();
+const inFlightFetches = new Map();
 
 function loadCatalogSources(catalogDir) {
   const candidates = [
@@ -224,92 +225,108 @@ async function fetchSource(source, host, context, forceRefresh) {
   if (!forceRefresh && cached && cached.url === source.url && Date.now() - cached.fetchedAt < ttlMs) {
     return { status: "cached", items: cached.items };
   }
-  const res = await host.http.fetchPublic(source.url, { timeoutMs: 10_000, signal: context?.signal });
-  if (!res.ok) return { status: `error:${res.status}`, items: [] };
-  let items = [];
-  if (source.adapter === "hn") {
-    const data = res.json();
-    items = (data?.hits ?? []).slice(0, 12).map((hit) => ({
-      id: `hn:${hit.objectID}`,
-      source: source.id,
-      sourceName: source.name,
-      category: source.category,
-      title: String(hit.title ?? ""),
-      url: String(hit.url || `https://news.ycombinator.com/item?id=${hit.objectID}`),
-      discussionUrl: `https://news.ycombinator.com/item?id=${hit.objectID}`,
-      summary: host.text.stripHtml(String(hit.story_text ?? "")).slice(0, 240),
-      score: typeof hit.points === "number" ? hit.points : undefined,
-      comments: typeof hit.num_comments === "number" ? hit.num_comments : undefined,
-      publishedAt: hit.created_at ?? null,
-    }));
-  } else if (source.adapter === "lobsters") {
-    const rows = res.json();
-    items = (Array.isArray(rows) ? rows : []).slice(0, 12).map((row) => ({
-      id: `lobsters:${row.short_id ?? row.url}`,
-      source: source.id,
-      sourceName: source.name,
-      category: source.category,
-      title: String(row.title ?? ""),
-      url: String(row.url || row.short_id_url || ""),
-      discussionUrl: row.short_id_url ? String(row.short_id_url) : undefined,
-      summary: host.text.stripHtml(String(row.description ?? "")).slice(0, 240),
-      score: typeof row.score === "number" ? row.score : undefined,
-      comments: typeof row.comment_count === "number" ? row.comment_count : undefined,
-      publishedAt: row.created_at ?? null,
-    }));
-  } else if (source.adapter === "hf_papers") {
-    const rows = res.json();
-    items = (Array.isArray(rows) ? rows : []).slice(0, 12).map((row) => ({
-      id: `hf:${row.paper?.id ?? row.title}`,
-      source: source.id,
-      sourceName: source.name,
-      category: source.category,
-      title: String(row.paper?.title ?? row.title ?? ""),
-      url: `https://huggingface.co/papers/${row.paper?.id ?? ""}`,
-      summary: host.text.stripHtml(String(row.paper?.summary ?? "")).slice(0, 280),
-      score: typeof row.paper?.upvotes === "number" ? row.paper.upvotes : undefined,
-      publishedAt: row.publishedAt ?? null,
-    }));
-  } else if (source.adapter === "cisa_kev") {
-    const data = res.json();
-    items = (data?.vulnerabilities ?? []).slice(0, 12).map((v) => ({
-      id: `kev:${v.cveID}`,
-      source: source.id,
-      sourceName: source.name,
-      category: source.category,
-      title: `${v.cveID}: ${v.vulnerabilityName ?? ""}`,
-      url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
-      summary: host.text.stripHtml(String(v.shortDescription ?? "")).slice(0, 280),
-      publishedAt: v.dateAdded ?? null,
-    }));
-  } else if (source.adapter === "ghsa") {
-    const rows = res.json();
-    items = (Array.isArray(rows) ? rows : []).slice(0, 12).map((a) => ({
-      id: `ghsa:${a.ghsa_id}`,
-      source: source.id,
-      sourceName: source.name,
-      category: source.category,
-      title: String(a.summary ?? a.ghsa_id ?? ""),
-      url: String(a.html_url ?? ""),
-      summary: host.text.stripHtml(String(a.description ?? "")).slice(0, 280),
-      publishedAt: a.published_at ?? null,
-    }));
-  } else if (source.adapter === "anthropic_blog") {
-    items = parseAnthropicHtml(res.text, source.url, host.text.stripHtml);
-  } else if (source.adapter === "rss") {
-    items = host.text.parseFeed(res.text, 15).map((item) => ({
-      id: `${source.id}:${item.id}`,
-      source: source.id,
-      sourceName: source.name,
-      category: source.category,
-      title: item.title,
-      url: item.url,
-      summary: item.summary,
-      publishedAt: item.publishedAt,
-    }));
+  const flightKey = `${source.id}:${source.url}`;
+  if (!forceRefresh && inFlightFetches.has(flightKey)) {
+    return inFlightFetches.get(flightKey);
   }
-  feedCache.set(source.id, { url: source.url, fetchedAt: Date.now(), items });
-  return { status: `ok:${items.length}`, items };
+  const run = (async () => {
+    const res = await host.http.fetchPublic(source.url, { timeoutMs: 10_000, signal: context?.signal });
+    if (!res.ok) return { status: `error:${res.status}`, items: [] };
+    let items = [];
+    if (source.adapter === "hn") {
+      const data = res.json();
+      items = (data?.hits ?? []).slice(0, 12).map((hit) => ({
+        id: `hn:${hit.objectID}`,
+        source: source.id,
+        sourceName: source.name,
+        category: source.category,
+        title: String(hit.title ?? ""),
+        url: String(hit.url || `https://news.ycombinator.com/item?id=${hit.objectID}`),
+        discussionUrl: `https://news.ycombinator.com/item?id=${hit.objectID}`,
+        summary: host.text.stripHtml(String(hit.story_text ?? "")).slice(0, 240),
+        score: typeof hit.points === "number" ? hit.points : undefined,
+        comments: typeof hit.num_comments === "number" ? hit.num_comments : undefined,
+        publishedAt: hit.created_at ?? null,
+      }));
+    } else if (source.adapter === "lobsters") {
+      const rows = res.json();
+      items = (Array.isArray(rows) ? rows : []).slice(0, 12).map((row) => ({
+        id: `lobsters:${row.short_id ?? row.url}`,
+        source: source.id,
+        sourceName: source.name,
+        category: source.category,
+        title: String(row.title ?? ""),
+        url: String(row.url || row.short_id_url || ""),
+        discussionUrl: row.short_id_url ? String(row.short_id_url) : undefined,
+        summary: host.text.stripHtml(String(row.description ?? "")).slice(0, 240),
+        score: typeof row.score === "number" ? row.score : undefined,
+        comments: typeof row.comment_count === "number" ? row.comment_count : undefined,
+        publishedAt: row.created_at ?? null,
+      }));
+    } else if (source.adapter === "hf_papers") {
+      const rows = res.json();
+      items = (Array.isArray(rows) ? rows : []).slice(0, 12).map((row) => ({
+        id: `hf:${row.paper?.id ?? row.title}`,
+        source: source.id,
+        sourceName: source.name,
+        category: source.category,
+        title: String(row.paper?.title ?? row.title ?? ""),
+        url: `https://huggingface.co/papers/${row.paper?.id ?? ""}`,
+        summary: host.text.stripHtml(String(row.paper?.summary ?? "")).slice(0, 280),
+        score: typeof row.paper?.upvotes === "number" ? row.paper.upvotes : undefined,
+        publishedAt: row.publishedAt ?? null,
+      }));
+    } else if (source.adapter === "cisa_kev") {
+      const data = res.json();
+      items = (data?.vulnerabilities ?? []).slice(0, 12).map((v) => ({
+        id: `kev:${v.cveID}`,
+        source: source.id,
+        sourceName: source.name,
+        category: source.category,
+        title: `${v.cveID}: ${v.vulnerabilityName ?? ""}`,
+        url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        summary: host.text.stripHtml(String(v.shortDescription ?? "")).slice(0, 280),
+        publishedAt: v.dateAdded ?? null,
+      }));
+    } else if (source.adapter === "ghsa") {
+      const rows = res.json();
+      items = (Array.isArray(rows) ? rows : []).slice(0, 12).map((a) => ({
+        id: `ghsa:${a.ghsa_id}`,
+        source: source.id,
+        sourceName: source.name,
+        category: source.category,
+        title: String(a.summary ?? a.ghsa_id ?? ""),
+        url: String(a.html_url ?? ""),
+        summary: host.text.stripHtml(String(a.description ?? "")).slice(0, 280),
+        publishedAt: a.published_at ?? null,
+      }));
+    } else if (source.adapter === "anthropic_blog") {
+      items = parseAnthropicHtml(res.text, source.url, host.text.stripHtml);
+    } else if (source.adapter === "rss") {
+      items = host.text.parseFeed(res.text, 15).map((item) => ({
+        id: `${source.id}:${item.id}`,
+        source: source.id,
+        sourceName: source.name,
+        category: source.category,
+        title: item.title,
+        url: item.url,
+        summary: item.summary,
+        publishedAt: item.publishedAt,
+      }));
+    }
+    feedCache.set(source.id, { url: source.url, fetchedAt: Date.now(), items });
+    return { status: `ok:${items.length}`, items };
+  })();
+  if (!forceRefresh) {
+    inFlightFetches.set(flightKey, run);
+  }
+  try {
+    return await run;
+  } finally {
+    if (inFlightFetches.get(flightKey) === run) {
+      inFlightFetches.delete(flightKey);
+    }
+  }
 }
 
 function rangeCutoffMs(range) {

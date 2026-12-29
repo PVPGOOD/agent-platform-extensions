@@ -1,7 +1,7 @@
 ---
 name: incident-postmortem-rca
 kind: ondemand
-agents: [chat.main, coding.specialist]
+agents: [chat.main, worker.heavy]
 title: 故障排查、根因分析（RCA）与事故复盘
 description: 遇到线上异常、报错栈、性能雪崩、死锁/OOM 排查或解读公开事故复盘，需要做根因分析与止损方案时读取。信息严重缺失时先走 troubleshooting-triage。
 ---

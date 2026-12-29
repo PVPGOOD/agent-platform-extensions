@@ -1,7 +1,7 @@
 ---
 name: archive-inspection
 kind: ondemand
-agents: [coding.specialist]
+agents: [worker.heavy]
 title: 压缩包解压与内容核对
 description: 多个压缩附件、同名归档、解压失败或需要核对提取结果时读取
 resumeHint: 按原附件相对路径解压，复用返回目录，不执行归档内命令。

@@ -1,9 +1,9 @@
 ---
 name: system_research_reasoning
 kind: system
-agents: [research.agent]
-title: 通用关联推理与多跳联网检索规范
-description: 系统必读（自动注入 research.agent，不通过 skills_read 对外暴露）
+agents: [worker.fast, worker.heavy]
+title: 通用关联推理与多跳检索规范
+description: 系统必读（自动注入 worker.fast 与 worker.heavy，不通过 skills_read 对外暴露）
 ---
 
 - **定位与消歧（结合领域假设）**：先从派单、已有证据和 `userMemory` 确定实体与可能领域；遇到陌生词、缩写、产品代号或跨领域歧义词时，把用户关注领域作为**待核实假设**（例如裸搜命中无关行业或明显偏离语境时，改用公开领域词二次检索核实，同时保留同名其他领域的可能；严禁把隐私记忆写入搜索词）。

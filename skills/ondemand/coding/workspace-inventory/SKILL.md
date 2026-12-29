@@ -2,7 +2,7 @@
 name: workspace-inventory
 kind: ondemand
 resumeHint: 仅取指定范围的名称和类型，根目录 cwd="."，无需读正文。
-agents: [coding.specialist]
+agents: [worker.heavy]
 title: 工作区目录与文件清单
 description: 列目录直接用 sandbox_repo_topology(cwd=".",maxDepth=1)，只取名称和类型，不读正文。过滤或截断才读指南
 ---
