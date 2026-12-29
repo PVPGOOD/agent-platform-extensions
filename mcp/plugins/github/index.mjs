@@ -114,7 +114,7 @@ export const manifest = {
     {
       name: "github_repo_commits",
       toolset: "repos",
-      description: "列出 GitHub 仓库 commit 记录与作者统计。",
+      description: "列出 GitHub 仓库或指定文件路径的 commit 记录与作者统计。",
       requiredRole: "member",
       risk: "read",
       inputSchema: {
@@ -124,6 +124,8 @@ export const manifest = {
           owner: { type: "string", minLength: 1, maxLength: 100 },
           repo: { type: "string", minLength: 1, maxLength: 120 },
           branch: { type: "string", maxLength: 120 },
+          path: { type: "string", maxLength: 400 },
+          author: { type: "string", maxLength: 120 },
           since: { type: "string", maxLength: 30 },
           until: { type: "string", maxLength: 30 },
           maxCommits: { type: "integer", minimum: 1, maximum: 100, default: 30 },
@@ -533,6 +535,8 @@ export async function call(toolName, args, host, context) {
   if (toolName === "github_repo_commits") {
     const p = new URLSearchParams({ per_page: String(Math.min(100, args.maxCommits ?? 30)) });
     if (args.branch) p.set("sha", args.branch);
+    if (args.path) p.set("path", String(args.path).replace(/^\/+/, ""));
+    if (args.author) p.set("author", String(args.author).trim());
     if (args.since) p.set("since", args.since);
     if (args.until) p.set("until", args.until);
     const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/commits?${p}`, host, signal);

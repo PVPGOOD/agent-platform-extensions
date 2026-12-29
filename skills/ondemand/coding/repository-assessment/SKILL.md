@@ -25,10 +25,7 @@ description: 快速了解仓库全貌：并发采集 git_insights(profile)、rep
    - 仅当用户明确要求**打分 / 量化横评**时，先读取 `references/scoring-rubric.md` 按固定锚点与证据层级（L1/L2/L3）打分；默认速评不主动打分。
    - **架构/调用链配图（按需）**：当用户要求画图或追问具体实现细节（如“Provider 怎么路由/收束”“缓存链路怎么跑”）时，按 `architecture-diagram` skill 走 `sandbox_render_diagram` → `sandbox_export_file` 收束出图。
    - 确需命令时先看 `availableTools`（区分 `sandbox_host_exec` 与 `sandbox_exec`），且路径必须带 `<cwd>/` 前缀；不要对目录调 `read_file` 或 `code_inspect`。
-4. **高密度客观交付格式（总览表 + 近 1 个月维护表 + 演进时间线表）**：
-   - 以**陈述实测事实**为主，**不要**替用户贴主观标签（如“跑路风险”“会不会断更”“值不值得依赖”），把判断权留给用户。
-   - 支持 Markdown 时在报告正文最前输出**三张清晰紧凑的表格**（表前后留空行，每格只写实测短句与关键数字；提醒主代理转述时原表直出并保留已实测数字，不要压回口语化散点；若调用了 GitHub API，必须原样保留 `created_at`、`pushed_at`、`stargazers_count`、`forks_count`、`open_issues_count`、`archived`）：
-     1. **总预览核心事实表**：项目定位、GitHub 元数据、活跃度与贡献分布（最后提交距今、近 30/90/180 天提交与活跃作者、`minAuthorsFor50Percent`/`top1SharePercent`、`longestGapDays`、合并比例）、近期重心（`topPrefixes`、`topAreas`）、CI/CD 与测试（`ciWorkflows` 数量/触发器/测试/发版/安全扫描标记、`testDirs` 与 `testFileCount`）、工程配置（`LICENSE`/`SECURITY.md`/`CONTRIBUTING.md`/`CHANGELOG.md`/依赖自动化/锁文件/二进制文件数）、核心模块/技术栈与数据局限。
-     2. **最近 1 个月维护明细表**：基于 `maintenance.last30dByDay`、`recentFocus.recentSubjects`、`recentFocus.recentMerges` 与近 30 天内的 `recentTags`，按日期倒序列出有活动的日期（列：`日期` | `普通提交` | `合并提交` | `代表提交 / PR 或 Tag`），直观展示最近 30 天实际改了什么。
-     3. **月度演进时间线表**：基于 `profile.monthly`、`maintenance.recentTags`、`firstCommit`/`latestCommit` 与 `examples`，按时间顺序列出各月或关键版本节点（列：`时间` | `普通提交` | `合并提交` | `Tag/版本` | `代表提交或维护方向`）。无提交的空白月份可合并标注。
-   - 表格后可补 2–3 条客观观察与本地不可见项（如远端 Issue/PR 响应时间、`archived` 状态）。纯文本渠道改用单行短要点。
+4. **高密度客观交付格式（按问题需要选用紧凑 Markdown 表格，不强凑三张大表）**：
+   - 以**陈述实测事实**为主，**不要**替用户贴主观标签，把判断权留给主代理或用户。
+   - 支持 Markdown 时，优先用 **1 张紧凑的核心事实总表**（项目定位、GitHub 元数据、活跃度与 Bus Factor、近期重心、CI/测试与工程卫生、核心模块与技术栈）把高密度事实一次讲清；仅当用户明确追问**近期每日维护明细**或**月度演进时间线**时，再按需补充近 30 天明细表或月度时间线表，避免无关场景硬塞三张长表导致回复臃肿。若调用了 GitHub API，原样保留 `created_at`、`pushed_at`、`stargazers_count`、`forks_count`、`open_issues_count`、`archived`。
+   - 表格后可补 2–3 条最关键的实测观察；仅在数据局限会实质影响判断时简短注明（1 句即可）。纯文本渠道改用单行短要点。
