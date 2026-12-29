@@ -114,7 +114,7 @@ export const manifest = {
     "连接远程 Moshiro Streamable HTTP MCP 端点（如 /api/v1/mcp），API Key 由宿主 CredentialVault 加密托管并代填认证头。",
   category: "external",
   defaultEnabled: false,
-  defaultAssignAgents: ["chat.main"],
+  defaultAssignAgents: ["worker.fast", "worker.heavy"],
   secretSlots: [
     {
       slot: "moshiro.apiKey",
