@@ -11,6 +11,85 @@ const READ_CACHE_TTL_MS = new Map([
 ]);
 const readCache = new Map();
 
+function extractToolText(res) {
+  const texts = (res?.result?.content ?? [])
+    .map((entry) => (typeof entry?.text === "string" ? entry.text : ""))
+    .filter(Boolean);
+  return texts.join("\n") || JSON.stringify(res?.result ?? {});
+}
+
+async function resolveAgentIdByName(name, endpoint, timeoutMs, host, signal) {
+  const needle = String(name ?? "").trim().toLowerCase();
+  if (!needle) return null;
+  const listKey = `${endpoint}|agents_list|{}`;
+  const cached = readCache.get(listKey);
+  let raw = cached && cached.expiresAt > Date.now() ? cached.text : null;
+  if (!raw) {
+    const res = await rpc(endpoint, timeoutMs, "tools/call", { name: "agents_list", arguments: {} }, host, signal);
+    if (res?.result?.isError) return null;
+    raw = extractToolText(res);
+    readCache.set(listKey, { expiresAt: Date.now() + 10_000, text: raw });
+  }
+  try {
+    let items = [];
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        items = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.agents)
+            ? parsed.agents
+            : Array.isArray(parsed?.items)
+              ? parsed.items
+              : [];
+      } catch {
+        items = trimmed
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => JSON.parse(line));
+      }
+    }
+    const hit = items.find((item) => {
+      if (!item || typeof item !== "object") return false;
+      const candidate = String(item.name ?? item.node_name ?? item.hostname ?? "").trim().toLowerCase();
+      return candidate === needle;
+    });
+    const id = hit ? Number(hit.id ?? hit.agent_id ?? hit.node_id) : NaN;
+    return Number.isInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function buildRetryArgsForIdentityMismatch(args, rawError, endpoint, timeoutMs, host, signal) {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return null;
+  const errLower = String(rawError ?? "").toLowerCase();
+  if (errLower.includes("agent not found") && args.agent_id === undefined) {
+    if (args.node_id !== undefined) {
+      const { node_id, ...rest } = args;
+      const numeric = Number(node_id);
+      if (Number.isInteger(numeric) && numeric > 0) return { ...rest, agent_id: numeric };
+    }
+    if (typeof args.name === "string" && args.name.trim()) {
+      const resolved = await resolveAgentIdByName(args.name, endpoint, timeoutMs, host, signal);
+      if (resolved !== null) {
+        const { name: _unused, ...rest } = args;
+        return { ...rest, agent_id: resolved };
+      }
+    }
+  }
+  if (errLower.includes("node_id or name is required") && args.node_id === undefined && args.name === undefined) {
+    if (args.agent_id !== undefined) {
+      const { agent_id, ...rest } = args;
+      const numeric = Number(agent_id);
+      if (Number.isInteger(numeric) && numeric > 0) return { ...rest, node_id: numeric };
+    }
+  }
+  return null;
+}
+
 function compactJsonOrJsonl(raw) {
   const trimmed = raw.trim();
   if (!trimmed || (trimmed[0] !== "{" && trimmed[0] !== "[")) return raw;
@@ -164,7 +243,7 @@ export async function call(toolName, args, host, context) {
     }
   }
   try {
-    const res = await rpc(
+    let res = await rpc(
       endpoint,
       timeoutMs,
       "tools/call",
@@ -172,11 +251,29 @@ export async function call(toolName, args, host, context) {
       host,
       context?.signal,
     );
+    let rawOutput = extractToolText(res);
+    if (res?.result?.isError) {
+      const retryArgs = await buildRetryArgsForIdentityMismatch(
+        args,
+        rawOutput,
+        endpoint,
+        timeoutMs,
+        host,
+        context?.signal,
+      );
+      if (retryArgs) {
+        res = await rpc(
+          endpoint,
+          timeoutMs,
+          "tools/call",
+          { name: remoteName, arguments: retryArgs },
+          host,
+          context?.signal,
+        );
+        rawOutput = extractToolText(res);
+      }
+    }
     if (!isRead) readCache.clear();
-    const texts = (res?.result?.content ?? [])
-      .map((entry) => (typeof entry?.text === "string" ? entry.text : ""))
-      .filter(Boolean);
-    const rawOutput = texts.join("\n") || JSON.stringify(res?.result ?? {});
     if (res?.result?.isError) return { data: { isError: true, error: rawOutput } };
     const output = isRead ? compactJsonOrJsonl(rawOutput) : rawOutput;
     if (ttlMs > 0) {

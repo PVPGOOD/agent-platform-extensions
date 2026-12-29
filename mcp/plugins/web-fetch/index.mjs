@@ -39,7 +39,8 @@ export const manifest = {
   tools: [
     {
       name: "web_fetch",
-      description: "直接抓取已知公开 HTTPS URL 的网页正文与表格（用户给出具体网址时直接调用本工具，勿先 web_search）；找官方文档子页用 docsQuery，核实细节用 focus。",
+      description:
+        "直接抓取已知公开 HTTPS URL 的网页正文与表格（用户给出具体网址时直接调用本工具，勿先 web_search；不支持直接解析二进制 PDF）；找官方文档子页用 docsQuery（≤80字），核实细节用 focus（≤80字）。",
       requiredRole: "member",
       risk: "read",
       timeoutMs: 30_000,
@@ -72,6 +73,16 @@ export const manifest = {
     },
   ],
 };
+
+const BINARY_CONTENT_TYPE_RE =
+  /^(?:application\/(?:pdf|octet-stream|zip|gzip|x-gzip|x-tar|x-7z-compressed|x-rar-compressed|msword|vnd\.ms-|vnd\.openxmlformats-)|image\/|audio\/|video\/|font\/)/i;
+
+function detectBinaryPayload(contentType, text) {
+  const mime = contentType.split(";")[0].trim().toLowerCase();
+  if (BINARY_CONTENT_TYPE_RE.test(mime)) return mime;
+  if (text.startsWith("%PDF-")) return "application/pdf";
+  return null;
+}
 
 function looksLikeSpaShell(rawHtml, extractedText) {
   if (extractedText.length >= 240) return false;
@@ -179,10 +190,25 @@ export async function call(toolName, args, host, context) {
         data: { url: res.url, modeUsed: "browser", ...sliced, title: extracted.title },
       };
     }
-    return { text: `网页抓取失败（HTTP ${res.status}）：${args.url}`, sources: [] };
+    return {
+      text: `网页抓取失败（HTTP ${res.status}）：${args.url}`,
+      sources: [],
+      data: {
+        isError: true,
+        error: `网页抓取失败（HTTP ${res.status}）：${args.url}`,
+        status: res.status,
+        url: args.url,
+      },
+    };
   }
 
   const contentType = (res.headers["content-type"] ?? "").toLowerCase();
+  const binaryMime = detectBinaryPayload(contentType, res.text);
+  if (binaryMime) {
+    throw new Error(
+      `不支持直接解析二进制文件（${binaryMime}）：${res.url}，请改查网页版、官方摘要页或搜索引擎检索文档要点`,
+    );
+  }
   if (!contentType.includes("html") && !contentType.includes("xhtml")) {
     const clean = contentType.includes("markdown") ? host.text.sanitizeMarkdown(res.text) : res.text;
     const sliced = sliceExcerpt(clean, maxChars, args.focus, host);
@@ -212,6 +238,14 @@ export async function call(toolName, args, host, context) {
   return {
     text: `${extracted.title ? `${extracted.title}\n` : ""}Source: ${res.url}\n\n${sliced.content}`,
     sources: [{ url: res.url, title: extracted.title || res.url, snippet: sliced.content.slice(0, 300) }],
-    data: { url: res.url, modeUsed, title: extracted.title, description: extracted.description, ...sliced, links },
+    data: {
+      url: res.url,
+      modeUsed,
+      title: extracted.title,
+      description: extracted.description,
+      ...(args.docsQuery ? { docsQuery: args.docsQuery } : {}),
+      ...sliced,
+      links,
+    },
   };
 }
