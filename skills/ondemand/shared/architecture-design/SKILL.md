@@ -3,7 +3,7 @@ name: architecture-design
 kind: ondemand
 agents: [chat.main, worker.heavy]
 title: 系统架构设计与技术方案评审
-description: 需要设计新模块、拆解系统边界、设计 API 契约/数据库迁移、做技术选型对比或评审架构方案时读取
+description: 需要设计新模块、拆解系统边界、设计 API 契约/数据库迁移或评审工程架构方案时读取（多方案量化对比打分用 critical-evaluation，轻量概念选型用 tech-comparison-decision）。
 ---
 
 # 系统架构设计与技术方案评审

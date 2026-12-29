@@ -133,7 +133,86 @@ export async function check(host, context) {
   };
 }
 
+const MAX_CONCURRENT_PER_DOMAIN = 3;
+const domainInFlight = new Map();
+const inFlightRequests = new Map();
+
+function domainKey(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return "__invalid__";
+  }
+}
+
+async function withDomainLimit(rawUrl, fn, signal) {
+  const hostKey = domainKey(rawUrl);
+  let state = domainInFlight.get(hostKey);
+  if (!state) {
+    state = { active: 0, waiters: [] };
+    domainInFlight.set(hostKey, state);
+  }
+  if (state.active >= MAX_CONCURRENT_PER_DOMAIN) {
+    await new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason ?? new Error("Aborted"));
+        return;
+      }
+      const waiter = { resolve, reject };
+      if (signal) {
+        const onAbort = () => {
+          const idx = state.waiters.indexOf(waiter);
+          if (idx >= 0) state.waiters.splice(idx, 1);
+          reject(signal.reason ?? new Error("Aborted"));
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+        waiter.cleanup = () => signal.removeEventListener("abort", onAbort);
+      }
+      state.waiters.push(waiter);
+    });
+  } else {
+    state.active += 1;
+  }
+  try {
+    return await fn();
+  } finally {
+    const next = state.waiters.shift();
+    if (next) {
+      next.cleanup?.();
+      next.resolve();
+    } else {
+      state.active = Math.max(0, state.active - 1);
+      if (state.active === 0 && state.waiters.length === 0) {
+        domainInFlight.delete(hostKey);
+      }
+    }
+  }
+}
+
 export async function call(toolName, args, host, context) {
+  const sfKey = JSON.stringify([
+    toolName,
+    args?.url ?? "",
+    args?.mode ?? "auto",
+    args?.maxChars ?? "",
+    args?.focus ?? "",
+    args?.docsQuery ?? "",
+    Boolean(args?.includeLinks),
+  ]);
+  const existing = inFlightRequests.get(sfKey);
+  if (existing) return existing;
+  const run = withDomainLimit(
+    args?.url ?? "",
+    () => executeCall(toolName, args, host, context),
+    context?.signal,
+  ).finally(() => {
+    if (inFlightRequests.get(sfKey) === run) inFlightRequests.delete(sfKey);
+  });
+  inFlightRequests.set(sfKey, run);
+  return run;
+}
+
+async function executeCall(toolName, args, host, context) {
   const timeoutMs = Math.min(60, Math.max(5, Number(context?.config?.timeoutSeconds ?? 20))) * 1000;
   const signal = context?.signal;
 

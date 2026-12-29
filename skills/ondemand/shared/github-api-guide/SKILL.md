@@ -9,9 +9,9 @@ description: 仅公开 API 的批量查询、组织汇总与协作记录疑难�
 
 # GitHub 快速探查与公开 API 基础指南
 
-## 1. 职责分流（先轻量探查，按需深挖）
-- **轻检索走 `research`（GitHub 公开 API）**：快速了解单个项目定位/近期维护/架构目录树（首选 `github_repo_digest` 一击拿全）、组织多仓清单、近期 commit 节奏与统计、release 或单份文档读取。组织多仓汇总直接用 API，不逐个克隆。
-- **深源码与调用链走 `coding`（本地工作区）**：需要完整代码阅读、模块拓扑与 ASCII 调用链、AST 符号定位、深度 `git diff` 核实或改代码时派 `coding`，派单时直接传入已知仓库 URL 或 `owner/repo`。
+## 1. 职责分流（先轻量探查，明显有兴趣立刻切本地 `.git`）
+- **轻检索走 GitHub 公开 API（`github_*`）**：快速了解单个项目简介/star/近期维护/目录树（首选 `github_repo_digest` 一击拿全）、组织多仓清单、近期 commit 节奏与统计、Release 或单个文件读取。组织多仓汇总直接用 API，不逐个克隆。
+- **深探究走本地 `.git` 工作区（`sandbox_git_prepare` + `sandbox_*`）**：一旦用户表现出明显兴趣——包括**项目架构/工程/agentic 评价、多份文档与核心源码核实、模块拓扑与调用链、AST 符号定位、`git diff`/全历史核对、对同一仓库的连续追问或改代码**——直接转用本地 `.git` 工作区（详见 `github-workspace-research`），无需再靠 `github_get_file_contents` 逐文件拉取。
 
 建仓时间只看 github_repo_info.createdAt。提交查询的 selection 表明时段和完整性，筛选窗口的首条、条数不能当首提交或全量。历史核对走工作区 profile。
 

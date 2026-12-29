@@ -1,7 +1,7 @@
 const READ_TOOL_PATTERN =
-  /^(system_status|ip_lookup$|dns_lookup$|traffic_(?!quota_set$|footprint_reset$)|audit_(?!prune$)|security_(?:investigate|suspicious_history)$|storage_(?:overview|breakdown|files_list|policy_get)$|asn_cache_list$|migrate_inspect$|update_(?:status|check|logs)$|notify_status$|agents_(?:overview|list|tasks_list|results_list|probe_compare|diag_run|trace|ping|diag_tasks_list|diag_results_list|collect_policy_get|process_snapshot|process_history|telemetry_history|host_snapshot|health_history|days_list|day_report|anomalies_list|root_cause|compare_health|node_baseline)$|ops_(?:capabilities|pkg_check|reboot_status|history)$|auth_audit_series$|drift_history$|kernel_events_history$|pkg_inventory_history$|node_audit_timeline$)/;
+  /^(system_status|ip_lookup$|dns_lookup$|traffic_(?!quota_set$|footprint_reset$)|audit_(?!prune$)|security_(?:investigate|suspicious_history)$|storage_(?:overview|breakdown|files_list|policy_get)$|asn_cache_list$|migrate_inspect$|update_(?:status|check|logs)$|notify_status$|agents_(?:overview|list|tasks_list|results_list|probe_compare|diag_run|trace|ping|diag_tasks_list|diag_results_list|collect_policy_get|process_snapshot|process_history|telemetry_history|host_snapshot|health_probe|health_history|days_list|day_report|anomalies_list|root_cause|compare_health|node_baseline)$|ops_(?:capabilities|pkg_check|reboot_status|history)$|auth_audit_series$|drift_history$|kernel_events_history$|pkg_inventory_history$|node_audit_timeline$)/;
 
-const LONG_TIMEOUT_TOOLS = new Set(["agents_trace", "agents_diag_run", "agents_ping", "ops_pkg_check", "ops_pkg_upgrade", "shell_exec"]);
+const LONG_TIMEOUT_TOOLS = new Set(["agents_trace", "agents_diag_run", "agents_ping", "agents_health_probe", "ops_pkg_check", "ops_pkg_upgrade", "shell_exec"]);
 const READ_CACHE_TTL_MS = new Map([
   ["system_status", 10_000],
   ["agents_overview", 10_000],
@@ -114,7 +114,7 @@ export const manifest = {
     "连接远程 Moshiro Streamable HTTP MCP 端点（如 /api/v1/mcp），API Key 由宿主 CredentialVault 加密托管并代填认证头。",
   category: "external",
   defaultEnabled: false,
-  defaultAssignAgents: ["chat.main"],
+  defaultAssignAgents: ["worker.fast", "worker.heavy"],
   secretSlots: [
     {
       slot: "moshiro.apiKey",

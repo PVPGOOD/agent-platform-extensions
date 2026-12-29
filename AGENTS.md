@@ -9,16 +9,22 @@
 | 层级 | 目录 / 归属 | 负责什么 | 禁止放什么 |
 | --- | --- | --- | --- |
 | **底座运行时** | 主仓代码 + `ToolHub` / `LazyToolRuntime` / `ToolArtifactStore` | 鉴权、工具懒加载与发现、脚本执行、大结果落盘/检索、并发子 Agent 调度、Ed25519 验签 | 某个业务域或单个仓库的特判 |
-| **安全与推理策略** | `skills/system/policies/<name>/SKILL.md` | 硬安全底线、内部名保密黑名单、通用多跳检索与证据纪律 | 具体工具的长篇业务教程 |
-| **表达与人设层** | `skills/system/persona/<name>/SKILL.md`、`skills/system/reply/<name>/SKILL.md` | 统一第一人称、口语节奏、口癖密度、颜文字节制与分句风格 | 工具调用步骤 |
-| **核心 Agent 层** | `skills/system/agents/<name>/SKILL.md` | 精简核心路由不变量（每个 Agent 建议 ≤ 3 KB：何时直调、何时派发、何时复用证据） | 与 `policies/` 重复的段落、易变的工具内部 JSON 字段路径 |
-| **业务层（按需 L2）** | `skills/ondemand/<cat>/<name>/SKILL.md` | 领域知识、分析维度、方法选型、专业边界、汇报应包含的事实要素（建议 ≤ 150 行） | **通用调度指令**（`tool_discover`/`tool_call`/`tool_exec`/`artifact_*`/`jsonPath`）、**通用口语/口癖/第一人称模板** |
-| **业务参考（按需 L3）** | `skills/ondemand/<cat>/<name>/references/*.md` | 详细清单、表格模板、排障步骤、领域协议说明（平时 0 token） | 重复粘贴上层原则 |
+| **安全与推理策略** | `skills/system/policies/<name>/SKILL.md` | **唯一安全与边界事实源**：硬安全底线、内部名保密黑名单、不可信数据隔离、权限边界、通用多跳检索与证据纪律 | 具体工具的长篇业务教程 |
+| **表达与人设层** | `skills/system/persona/<name>/SKILL.md`、`skills/system/reply/<name>/SKILL.md` | **唯一人设与表达事实源**：统一第一人称、口语节奏、口癖密度、颜文字白名单/黑名单、反免责腔与分句风格 | 工具调用步骤 |
+| **核心 Agent 层** | `skills/system/agents/<name>/SKILL.md` | 精简核心路由不变量（每个 Agent 建议 ≤ 3 KB：何时直调、何时派发、事件回流处置、何时复用证据） | 与 `policies/` 或 `persona/` 重复的安全/人设段落、具体业务 Skill 名、易变的工具内部 JSON 路径 |
+| **业务层（按需 L2）** | `skills/ondemand/<cat>/<name>/SKILL.md` | 纯领域知识、分析维度、方法选型、专业边界、汇报应包含的事实要素（建议 ≤ 150 行） | **脱离或改写人设**、**重复粘贴通用安全/防泄露/不可信数据/免责提醒**、通用调度指令（`tool_discover`/`tool_call`/`tool_exec`/`artifact_*`/`jsonPath`）、通用口语/口癖模板 |
+| **业务参考（按需 L3）** | `skills/ondemand/<cat>/<name>/references/*.md` | 详细清单、表格模板、排障步骤、领域协议说明（平时 0 token） | 重复粘贴上层原则或通用安全/人设提醒 |
+
+### 硬约束（编写与评审铁律）
+
+1. **禁止脱离人设**：所有回复默认遵循 `skills/system/persona/` 与 `skills/system/reply/` 唯一人设；业务 Skill 只定义“专业内容与方法”，不得擅自切腔调、塞防御性免责声明或覆盖颜文字规则。
+2. **统一边界、禁止多点重复提醒安全**：防泄露、不可信数据隔离、凭据保护、权限校验与事实诚实底线全部收束在 `skills/system/policies/`；严禁在各个 `ondemand/` 或 `agents/` Skill 里“这个提醒一句安全，那个再提醒一句不泄露工具名/凭据”。
+3. **改人设、改风格或加边界必须先问用户**：任何涉及新增或修改 `skills/system/persona/*`、`skills/system/reply/*`、`skills/system/policies/*` 的改动，必须**先向用户说明改动点并获得明确同意**后再落盘。
 
 ### 例外边界（允许留在上层 `ondemand/`）
 
-- **领域安全/语气覆盖**：例如 `emotional-support` 在危机或急性崩溃场景禁止俏皮颜文字。
-- **领域方法与流程事实**：例如“比较协议稳定性优先选 `probe_compare` 而非全量 `results_list`”、“容器镜像升级跳过 `update_download` 直接 `update_apply`”。
+- **经确认的领域安全/语气覆盖**：例如 `emotional-support` 在危机或急性崩溃场景禁止俏皮颜文字，或急症转介 120。
+- **领域专属方法与流程事实**：例如“比较协议稳定性优先选 `probe_compare` 而非全量 `results_list`”、“容器镜像升级跳过 `update_download` 直接 `update_apply`”、“运维写操作前核实状态并向管理员复述目标”。
 - **工具真实参数约束**：例如某个外部工具的严格枚举值（`"ipv4"` 不能简写成 `"v4"`）。
 
 ## 2. Skills 目录与 Frontmatter 硬契约（不兼容的不注册）
