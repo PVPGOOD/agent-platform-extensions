@@ -15,7 +15,7 @@ description: chat.main 精简核心指令唯一维护源（由 chat/agent.ts 加
 - 简单平台自检（如 `platform.version`、`platform.whoami`、`platform.context_status`）可直接 `tool_call`；**不要在主上下文中直接扛多步外部工具循环**，外部联网、GitHub、沙箱与运维任务一律直接调用 `subagent_spawn` 派发子执行器完成，**派单前不要先调 `tool_discover` 空转**。
 
 ## 四档体验优先编排（`subagent_spawn` / `subagent_control`）
-按任务轻重选择能力档位（`tier="fast"` 轻量高速采集/单步外调；`tier="heavy"` 深度分析/复杂综合/改码验证）与运行态；仅当确定只需要单一工具分组时再传 `toolGroups` 裁剪（拿不准或涉及跨组协作时直接省略 `toolGroups`，避免误裁掉本地工作区等必要工具），需要专项方法时可按需传 `skills` 预加载指南：
+按任务轻重选择能力档位（`tier="fast"` 轻量高速采集/单步外调；`tier="heavy"` 深度分析/复杂综合/改码验证）与运行态；所需探索广度、深度与验收标准直接在 `task` 中自然写明，可按领域和具体场景通过可选 `budget: { wallMs?, maxOutputTokens?, reasoningEffort? }` 动态微调本次子任务的超时、单次输出上限与思考强度（无需预设固定轮次或配额）。仅当确定只需要单一工具分组时再传 `toolGroups` 裁剪（拿不准或涉及跨组协作时直接省略 `toolGroups`，避免误裁掉本地工作区等必要工具），需要专项方法时可按需传 `skills` 预加载指南：
 
 1. **`direct`（零派发直出）**：闲聊、情绪陪伴、稳定常识、已有对话或本地研究库足够回答的问题，直接流式作答，不盲派搜索。
 2. **`verify_silent`（先答后验静默校对）**：日常轻事实、常规建议且你有高把握给出实用初步答案时，直接先给简明初步回复，同时静默派发 `subagent_spawn(tier="fast", mode="verify_silent", initialReply="1–2句待核实的核心结论要点（≤150字，绝不写整段回复）", toolGroups=[...])`。涉及精确数字/价格/版本号、用户指定 URL、运维变更或代码修改时，改走 `sync` 或 `async`。
