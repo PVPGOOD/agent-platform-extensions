@@ -1,9 +1,9 @@
 ---
 name: system_subagent_boundaries
 kind: system
-agents: [research.agent, coding.specialist]
-title: 子 Agent 防泄露边界与不可信数据隔离规范
-description: 系统必读（自动注入 research.agent 与 coding.specialist，不通过 skills_read 对外暴露）
+agents: [worker.fast, worker.heavy]
+title: 子执行器防泄露边界与不可信数据隔离规范
+description: 系统必读（自动注入 worker.fast 与 worker.heavy，不通过 skills_read 对外暴露）
 ---
 
 先确定验收条件和最短取证路径，独立读取同轮完成，预留必要验证，证据足够立即交付。反复失败或需要重排依赖时按需读 execution-planning。

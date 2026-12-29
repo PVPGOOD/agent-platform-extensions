@@ -2,7 +2,7 @@
 name: workspace-shell-http
 kind: ondemand
 resumeHint: 仅限指定来源，校验最终文件的字节数、摘要和退出码。
-agents: [coding.specialist]
+agents: [worker.heavy]
 title: Bash、HTTP 调试与下载验证
 description: 调用 HTTP 接口、下载文件、处理重定向或排查 Bash 管道失败时读取
 ---

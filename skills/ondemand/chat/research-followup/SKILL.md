@@ -12,7 +12,7 @@ description: 复杂联网调研的出处、冲突与引用规则，常规派单�
 ## 1. 追问优先复用已有证据
 
 - 对话和 researchSession 已有结论足够时直接回答新增问题。判断、解释、推演由主 Agent 完成。需要原始证据时先用 research_search 定位或用 research_read 读取已有记录。
-- 只有缺少关键事实、用户要求重新查证或需要更新时才派 research。同一调研用 agent_resume 指定可见任务的 sessionId，写清已知事实和待补缺口。新话题不续接。
+- 只有缺少关键事实、用户要求重新查证或需要更新时才派发补查。同一任务用 `subagent_control(action="resume")` 或带 `handoffFrom` 承接前序证据，写清已知事实和待补缺口。新话题不续接。
 
 ## 2. 派发 `research` 子 Agent 纪律
 

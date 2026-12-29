@@ -1,7 +1,7 @@
 ---
 name: performance-profiling
 kind: ondemand
-agents: [chat.main, coding.specialist]
+agents: [chat.main, worker.heavy]
 title: 性能调优与成本/缓存优化
 description: 需要排查慢查询、高延迟、Token 消耗过大、KV Cache 命中率低或内存/连接泄漏时读取
 ---
@@ -19,5 +19,5 @@ description: 需要排查慢查询、高延迟、Token 消耗过大、KV Cache �
    - **预算对齐**：父 Agent `wallMs` 必须覆盖子 Agent 最大耗时，防止子任务跑完前被父级超时强杀造成纯浪费。
 3. **存储、I/O 与内存**：
    - 核查 SQLite `WAL`、`EXPLAIN QUERY PLAN` 索引覆盖与事务边界，禁止在数据库事务内做同步网络请求。
-   - 大体积工具结果优先落盘（Artifact / Research）按行或 `jsonPath` 懒加载；检查事件监听、定时器、连接与流在异常路径是否释放。
+   - 大体积工具结果优先落盘（Artifact / Research）按行或路径懒加载；检查事件监听、定时器、连接与流在异常路径是否释放。
 4. **前后对比验证**：明确改动前基线与改动后实测数据（P50/P95 延迟、TTFT、缓存命中率、内存曲线），区分单次偶发抖动与稳定收益。

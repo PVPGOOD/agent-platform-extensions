@@ -1,7 +1,7 @@
 ---
 name: web-deep-search
 kind: ondemand
-agents: [research.agent]
+agents: [worker.fast]
 title: 多源工具选型、信源权威阶梯与止损细则
 description: 需要多源资讯聚合、维基百科核对、大结果落盘检索或处理反爬/时区对齐细节时按需读取
 ---

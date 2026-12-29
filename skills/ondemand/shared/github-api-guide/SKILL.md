@@ -2,7 +2,7 @@
 name: github-api-guide
 kind: ondemand
 resumeHint: GitHub API 只查近期、建仓和协作记录，筛选窗口非全历史。
-agents: [research.agent, coding.specialist]
+agents: [worker.fast, worker.heavy]
 title: GitHub 快速探查与公开 API 基础指南
 description: 仅公开 API 的批量查询、组织汇总与协作记录疑难，项目评价走工作区
 ---
@@ -20,5 +20,5 @@ description: 仅公开 API 的批量查询、组织汇总与协作记录疑难�
 - **只问简介或近期动态首选 `github_repo_digest`**：一次并发拿回元信息、语言占比、近 7/30 天维护活跃度、最新 Release、README 标题大纲、关键入口文件和 ASCII 目录树，零 40 位哈希噪音，省去 4–5 轮工具往返。
 - 已有精确仓库 URL 或 `owner/repo` 时跳过仓库发现；已有短 SHA 时直接查该提交；近期更新优先用限定时间的 commit 列表。
 - **渐进式按需子参考（用不到就不读）**：
-  - 多仓并发批处理与 `tool_exec` 内存过滤：`github-api-guide/api-tools-and-batching.md`
+  - 多仓并发批处理与内存过滤：`github-api-guide/api-tools-and-batching.md`
   - **仅当用户明确询问 Issue / PR / CI Actions 时才读**：`github-api-guide/issues-prs-actions.md`

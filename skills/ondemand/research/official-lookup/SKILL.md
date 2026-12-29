@@ -1,7 +1,7 @@
 ---
 name: official-lookup
 kind: ondemand
-agents: [research.agent]
+agents: [worker.fast]
 resumeHint: 先定位官方入口，核对版本与有效时间，状态看实时页。
 title: 文档、版本与服务现状
 description: 需要核对版本、API 参数、公开价格或实时可用性

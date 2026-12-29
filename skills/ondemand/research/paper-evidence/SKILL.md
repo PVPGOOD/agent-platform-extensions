@@ -1,7 +1,7 @@
 ---
 name: paper-evidence
 kind: ondemand
-agents: [research.agent]
+agents: [worker.fast]
 resumeHint: 按 DOI 或论文编号合并版本，保留指标、数据集、限制和出处。
 title: 论文、实验与公共数据
 description: 论文检索、复现证据、统计数据与研究综述

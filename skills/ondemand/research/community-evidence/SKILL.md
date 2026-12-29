@@ -1,7 +1,7 @@
 ---
 name: community-evidence
 kind: ondemand
-agents: [research.agent]
+agents: [worker.fast]
 resumeHint: 先定位真实案例，再用维护者说明与版本记录核对适用范围。
 title: 社区方案与工程实践
 description: 开源实现、维护者讨论、经验帖与选型比较

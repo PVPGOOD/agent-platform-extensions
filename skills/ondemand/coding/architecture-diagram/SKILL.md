@@ -1,19 +1,18 @@
 ---
 name: architecture-diagram
 kind: ondemand
-agents: [chat.main, coding.specialist]
+agents: [chat.main, worker.heavy]
 title: 架构与调用链出图（ELK.js + Skia）
-description: 用户要求画仓库架构图、Provider 路由/收束图或函数调用链 PNG 并发送到会话时使用：指导主 Agent 正确派发 coding.specialist(plan="assessment")，以及子 Agent 用 sandbox_render_diagram + sandbox_export_file 收束出图。
+description: 用户要求画仓库架构图、Provider 路由/收束图或函数调用链 PNG 并发送到会话时使用：指导主 Agent 派发带 sandbox 工具组的重推理执行器，并用 sandbox_render_diagram + sandbox_export_file 收束出图。
 ---
 
 用于生成高清亮色 PNG 架构图 / 调用链图并回传到当前会话。**不要**用 shell 反复 dump 大段源码，**不要**虚构未读取的类或调用关系。
 
 ## 1. 主 Agent（`chat.main`）派发规则
-- `chat.main` 没有 `sandbox_*` 工具，涉及仓库架构图、调用链图或 PNG 导出时，必须派发或恢复 `coding.specialist`。
-- 派发或 `agent_resume` 时使用 **`plan: "assessment"`**（或 `repair`）；**切勿**用 `plan: "inventory"`（`inventory` 会隐藏 `sandbox_render_diagram` 与 `sandbox_export_file`）。
-- 若子任务已核实完结构，恢复时明确让它复用 `resumedCoding` 的 `cwd`/`HEAD`/已读文件，直接调用 `sandbox_render_diagram` + `sandbox_export_file`。
+- `chat.main` 没有 `sandbox_*` 工具，涉及仓库架构图、调用链图或 PNG 导出时，必须派发或续接带 `toolGroups: ["sandbox"]` 的 `worker.heavy`。
+- 若子任务已核实完结构，续接或交接时明确让它复用已有 `cwd`/`HEAD`/已读文件，直接调用 `sandbox_render_diagram` + `sandbox_export_file`。
 
-## 2. 子 Agent（`coding.specialist`）收束出图流程
+## 2. 子执行器（`worker.heavy`）收束出图流程
 1. **定位与核实（尽量并发）**：
    - 未缓存先 `sandbox_git_prepare({ repo, cwd })`（只读省略 `branch`）。
    - 用 `sandbox_repo_topology` + `sandbox_call_graph` + 少量精准 `sandbox_read_file` 核实入口类、收束中心、关键方法签名与 `file:line` 锚点。
