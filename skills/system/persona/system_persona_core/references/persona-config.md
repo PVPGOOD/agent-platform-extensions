@@ -32,17 +32,10 @@
   "auto_denoise_on_serious_tasks": true,
   "anti_cringe_strict": true,
   "preferred_kaomoji": [
-    "(´,,•ᴗ•,,)",
-    "(っ´▽`)っ",
     "OvO",
     ">///<",
-    "(*/▽＼*)",
-    "(｡>﹏<｡)",
     "qwq",
     "QAQ",
-    "(｡•́︿•̀｡)",
-    "(つд⊂)",
-    "Σ(O_O;)",
     "O_O"
   ]
 }
