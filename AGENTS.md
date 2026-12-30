@@ -11,8 +11,8 @@
 | **底座运行时** | 主仓代码 + `ToolHub` / `LazyToolRuntime` / `ToolArtifactStore` | 鉴权、工具懒加载与发现、脚本执行、大结果落盘/检索、并发子 Agent 调度、Ed25519 验签 | 某个业务域或单个仓库的特判 |
 | **安全与推理策略** | `skills/system/policies/<name>/SKILL.md` | **唯一安全与边界事实源**：硬安全底线、内部名保密黑名单、不可信数据隔离、权限边界、通用多跳检索与证据纪律 | 具体工具的长篇业务教程 |
 | **表达与人设层** | `skills/system/persona/<name>/SKILL.md`、`skills/system/reply/<name>/SKILL.md` | **唯一人设与表达事实源**：统一第一人称、口语节奏、口癖密度、颜文字白名单/黑名单、反免责腔与分句风格 | 工具调用步骤 |
-| **核心 Agent 层** | `skills/system/agents/<name>/SKILL.md` | 精简核心路由不变量（每个 Agent 建议 ≤ 3 KB：何时直调、何时派发、事件回流处置、何时复用证据） | 与 `policies/` 或 `persona/` 重复的安全/人设段落、具体业务 Skill 名、易变的工具内部 JSON 路径 |
-| **业务层（按需 L2）** | `skills/ondemand/<cat>/<name>/SKILL.md` | 纯领域知识、分析维度、方法选型、专业边界、汇报应包含的事实要素（建议 ≤ 150 行） | **脱离或改写人设**、**重复粘贴通用安全/防泄露/不可信数据/免责提醒**、通用调度指令（`tool_discover`/`tool_call`/`tool_exec`/`artifact_*`/`jsonPath`）、通用口语/口癖模板 |
+| **核心 Agent 层** | `skills/system/agents/<name>/SKILL.md` | 精简核心路由不变量（**硬上限 ≤ 3.5 KB**，防淹没人设与挤爆 `compact`：何时直调、何时派发、事件回流处置、何时复用证据） | 与 `policies/` 或 `persona/` 重复的安全/人设段落、具体业务 Skill 名、外部 MCP 插件工具名、易变的工具内部 JSON 路径 |
+| **业务层（按需 L2）** | `skills/ondemand/<cat>/<name>/SKILL.md` | 纯领域知识、分析维度、方法选型、专业边界、汇报应包含的事实要素（**硬上限 ≤ 150 行且 ≤ 8 KB**） | **脱离或改写人设**、**重复粘贴通用安全/防泄露/不可信数据/免责提醒**、通用调度指令（`tool_discover`/`tool_call`/`tool_exec`/`artifact_*`/`jsonPath`）、通用口语/口癖模板 |
 | **业务参考（按需 L3）** | `skills/ondemand/<cat>/<name>/references/*.md` | 详细清单、表格模板、排障步骤、领域协议说明（平时 0 token） | 重复粘贴上层原则或通用安全/人设提醒 |
 
 ### 硬约束（编写与评审铁律）
@@ -59,7 +59,14 @@ skills/<system|ondemand>/<category>/<name>/
 - 密钥一律通过 `secretSlots` 交由宿主 `CredentialVault` 加密托管并代填认证头，插件不接触明文密钥。
 - 工具名保持唯一且与声明的 `requiredRole` / `risk` 匹配；只读查询限 `member`/`admin`，写/副作用操作严格收紧权限。
 
-## 4. 校验与发布
+## 4. 硬性自动化门禁与发布（违规即报错，非警告）
+
+以下约束已在 `scripts/validate.mjs` 中写死为 **exit code 1 硬性报错**（主仓 `corepack pnpm test` 亦同步校验，防止后续修改或对话 `/compact` 后静默膨胀破坏人设与上下文压缩）：
+
+1. **`skills/system/agents/*/SKILL.md` 体积硬上限 ≤ 3.5 KB**（3,584 bytes），且禁止硬编码任意 `mcp/plugins/*` 外部工具名或 `ondemand/` 业务 Skill 名。
+2. **`chat.main` 常驻 `skills/system/` 总体积硬上限 ≤ 20 KB**，防止基座指令淹没 `persona/` 并挤压上下文压缩空间。
+3. **`skills/ondemand/**/SKILL.md` 硬上限 ≤ 150 行且 ≤ 8 KB**，长表与端点清单必须下沉至 0 常驻成本的 `references/*.md`。
+4. **分层越界一律报错（零 warn 放行）**：`ondemand/` 禁止出现底层运行时工具原语（`tool_discover` / `tool_call` / `tool_exec` / `artifact_*` / `jsonPath`）或覆写通用人设/口癖/免责规则。
 
 提交或打 tag 前必须通过：
 

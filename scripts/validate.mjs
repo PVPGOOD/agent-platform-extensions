@@ -12,6 +12,12 @@ if (!["all", "skills", "mcp"].includes(target)) {
 const MAX_SKILLS_FILES = 500;
 const MAX_SINGLE_FILE_BYTES = 256 * 1024;
 const MAX_DESCRIPTION_CHARS = 1024;
+// Hard prompt-budget & anti-bloat gates (fail validation with exit code 1 so
+// oversized system/agent instructions cannot drown out persona or break compaction).
+const MAX_SYSTEM_AGENT_BYTES = 3584; // 3.5 KB hard cap per system/agents/*/SKILL.md
+const MAX_CHAT_SYSTEM_TOTAL_BYTES = 20 * 1024; // 20 KB hard cap across all chat.main system skills
+const MAX_ONDEMAND_SKILL_LINES = 150;
+const MAX_ONDEMAND_SKILL_BYTES = 8 * 1024; // 8 KB hard cap per ondemand SKILL.md (put tables in references/)
 const ALLOWED_SKILL_EXT = new Set([".md"]);
 const ALLOWED_SKILL_SUBDIRS = new Set(["references", "scripts", "assets"]);
 const ONDEMAND_SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -87,19 +93,52 @@ function checkLeaks(text, fileLabel, errors) {
   }
 }
 
-const LAYER_MECH_WARN_RE =
+const LAYER_MECH_ERROR_RE =
   /\b(?:tool_discover|tool_call|tool_exec|artifact_grep|artifact_read|agent_delegate|agent_resume|agent_destroy|jsonPath)\b/g;
-const LAYER_TONE_WARN_RE = /熟人语感|口癖|啦~/g;
+const LAYER_TONE_ERROR_RE = /熟人语感|口癖|啦~|免责声明/g;
+const SYSTEM_AGENT_PERSONA_DUP_RE = /颜文字白名单|颜文字黑名单|内部名保密黑名单|禁止泄露内部代号/g;
 
-function checkLayerWarnings(text, rel, warnings, kind) {
-  if (kind !== "ondemand") return;
-  const mech = [...new Set(text.match(LAYER_MECH_WARN_RE) ?? [])];
-  if (mech.length) {
-    warnings.push(`${rel}: ondemand skill mentions lower-layer tool mechanic(s): ${mech.join(", ")}`);
+function collectPluginToolNames() {
+  const names = new Set();
+  const pluginsDir = path.join(root, "mcp", "plugins");
+  if (!fs.existsSync(pluginsDir)) return names;
+  for (const entry of fs.readdirSync(pluginsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const entryFile = path.join(pluginsDir, entry.name, "index.mjs");
+    if (!fs.existsSync(entryFile)) continue;
+    const raw = fs.readFileSync(entryFile, "utf8");
+    const toolsIdx = raw.indexOf("tools:");
+    if (toolsIdx < 0) continue;
+    const manifestSlice = raw.slice(toolsIdx, raw.indexOf("};", toolsIdx) + 2 || raw.length);
+    for (const match of manifestSlice.matchAll(/\bname:\s*["']([a-z][a-z0-9_]+)["']/g)) {
+      names.add(match[1]);
+    }
   }
-  const tone = [...new Set(text.match(LAYER_TONE_WARN_RE) ?? [])];
-  if (tone.length) {
-    warnings.push(`${rel}: ondemand skill mentions generic tone/persona marker(s): ${tone.join(", ")}`);
+  return names;
+}
+
+function checkLayerContracts(text, rel, errors, kind, isSystemAgent) {
+  if (kind === "ondemand") {
+    const mech = [...new Set(text.match(LAYER_MECH_ERROR_RE) ?? [])];
+    if (mech.length) {
+      errors.push(
+        `${rel}: ondemand skill must not mention lower-layer tool mechanic(s): ${mech.join(", ")}`,
+      );
+    }
+    const tone = [...new Set(text.match(LAYER_TONE_ERROR_RE) ?? [])];
+    if (tone.length) {
+      errors.push(
+        `${rel}: ondemand skill must not override or repeat persona/tone/disclaimer rule(s): ${tone.join(", ")}`,
+      );
+    }
+  }
+  if (isSystemAgent) {
+    const dup = [...new Set(text.match(SYSTEM_AGENT_PERSONA_DUP_RE) ?? [])];
+    if (dup.length) {
+      errors.push(
+        `${rel}: system agent skill must not duplicate persona/policy rule(s): ${dup.join(", ")}`,
+      );
+    }
   }
 }
 
@@ -113,7 +152,11 @@ function validateSkills() {
   }
 
   let fileCount = 0;
+  let chatMainSystemBytes = 0;
   const seenNames = new Map();
+  const ondemandNames = new Set();
+  const systemAgentDocs = [];
+  const pluginToolNames = collectPluginToolNames();
 
   function walkSkillDir(dir) {
     const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -142,7 +185,36 @@ function validateSkills() {
             errors.push(`${rel}/SKILL.md: empty body`);
           }
           const kind = meta.kind === "system" ? "system" : "ondemand";
-          checkLayerWarnings(body, `${rel}/SKILL.md`, warnings, kind);
+          const isSystemAgent = rel.startsWith("skills/system/agents/");
+          const byteSize = Buffer.byteLength(raw, "utf8");
+          const lineCount = raw.replace(/\r\n/g, "\n").split("\n").length;
+          if (isSystemAgent && byteSize > MAX_SYSTEM_AGENT_BYTES) {
+            errors.push(
+              `${rel}/SKILL.md: system agent skill is ${byteSize} bytes (hard limit ${MAX_SYSTEM_AGENT_BYTES} bytes — trim prose to protect persona & compaction)`,
+            );
+          }
+          if (kind === "ondemand") {
+            if (lineCount > MAX_ONDEMAND_SKILL_LINES) {
+              errors.push(
+                `${rel}/SKILL.md: ondemand skill has ${lineCount} lines (hard limit ${MAX_ONDEMAND_SKILL_LINES} lines — move details into references/*.md)`,
+              );
+            }
+            if (byteSize > MAX_ONDEMAND_SKILL_BYTES) {
+              errors.push(
+                `${rel}/SKILL.md: ondemand skill is ${byteSize} bytes (hard limit ${MAX_ONDEMAND_SKILL_BYTES} bytes — move details into references/*.md)`,
+              );
+            }
+          }
+          if (kind === "system") {
+            const targetAgents = parseListField(meta.agents);
+            if (targetAgents.includes("chat.main") && !rel.includes("system_persona_mama")) {
+              chatMainSystemBytes += byteSize;
+            }
+          }
+          checkLayerContracts(body, `${rel}/SKILL.md`, errors, kind, isSystemAgent);
+          if (isSystemAgent) {
+            systemAgentDocs.push({ rel: `${rel}/SKILL.md`, body });
+          }
           const name = (meta.name ?? "").trim();
           if (!name) {
             errors.push(`${rel}/SKILL.md: missing required frontmatter field "name"`);
@@ -158,6 +230,7 @@ function validateSkills() {
               errors.push(`${rel}/SKILL.md: duplicate skill name "${name}" (also in ${seenNames.get(name)})`);
             } else {
               seenNames.set(name, rel);
+              if (kind === "ondemand") ondemandNames.add(name);
             }
           }
           const description = (meta.description ?? "").trim();
@@ -194,7 +267,7 @@ function validateSkills() {
               }
               const refText = fs.readFileSync(refPath, "utf8");
               checkLeaks(refText, refRel, errors);
-              checkLayerWarnings(refText, refRel, warnings, kind);
+              checkLayerContracts(refText, refRel, errors, kind, false);
               refFiles.add(refEntry.name);
               fileCount++;
             }
@@ -236,6 +309,29 @@ function validateSkills() {
   }
 
   walkSkillDir(skillsRoot);
+  if (chatMainSystemBytes > MAX_CHAT_SYSTEM_TOTAL_BYTES) {
+    errors.push(
+      `skills/system/: total chat.main system skills size is ${chatMainSystemBytes} bytes (hard limit ${MAX_CHAT_SYSTEM_TOTAL_BYTES} bytes — keep base prompt lean for persona & compaction)`,
+    );
+  }
+  for (const doc of systemAgentDocs) {
+    const leakedTools = [...pluginToolNames].filter((tool) =>
+      new RegExp(`\\b${tool}\\b`).test(doc.body),
+    );
+    if (leakedTools.length) {
+      errors.push(
+        `${doc.rel}: system agent skill must not hardcode external MCP plugin tool name(s): ${leakedTools.join(", ")}`,
+      );
+    }
+    const leakedSkills = [...ondemandNames].filter((skill) =>
+      new RegExp(`\\b${skill}\\b`).test(doc.body),
+    );
+    if (leakedSkills.length) {
+      errors.push(
+        `${doc.rel}: system agent skill must not hardcode ondemand business skill name(s): ${leakedSkills.join(", ")}`,
+      );
+    }
+  }
   if (fileCount > MAX_SKILLS_FILES) {
     errors.push(`skills/: file count ${fileCount} exceeds limit ${MAX_SKILLS_FILES}`);
   }
