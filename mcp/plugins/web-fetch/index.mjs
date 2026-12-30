@@ -58,6 +58,28 @@ export const manifest = {
       },
     },
     {
+      name: "web_fetch_batch",
+      description:
+        "一次并发抓取 2–5 个已知公开 HTTPS URL 的精简正文摘录（支持统一 focus 聚焦词），单条失败不影响其余页面；优先替代多轮串行 web_fetch。",
+      requiredRole: "member",
+      risk: "read",
+      timeoutMs: 35_000,
+      inputSchema: {
+        type: "object",
+        required: ["urls"],
+        properties: {
+          urls: {
+            type: "array",
+            maxItems: 5,
+            items: { type: "string" },
+          },
+          focus: { type: "string", minLength: 1, maxLength: 200 },
+          maxCharsPerPage: { type: "integer", minimum: 400, maximum: 8000, default: 2800 },
+          mode: { type: "string", enum: ["auto", "http"], default: "auto" },
+        },
+      },
+    },
+    {
       name: "web_image_inspect",
       description: "检查公开图片链接的可用性、MIME 类型与字节大小（内置 SSRF 防护）。",
       requiredRole: "member",
@@ -190,6 +212,76 @@ async function withDomainLimit(rawUrl, fn, signal) {
 }
 
 export async function call(toolName, args, host, context) {
+  if (toolName === "web_fetch_batch") {
+    const rawUrls = Array.isArray(args?.urls) ? args.urls : [];
+    const uniqueUrls = [
+      ...new Set(rawUrls.map((u) => String(u ?? "").trim()).filter((u) => /^https?:\/\//i.test(u))),
+    ].slice(0, 5);
+    if (!uniqueUrls.length) {
+      return {
+        text: "urls 不能为空，至少传入 1 个公开 http(s) URL",
+        sources: [],
+        data: { isError: true, error: "empty_urls" },
+      };
+    }
+    const maxCharsPerPage = Math.max(400, Math.min(8000, Number(args?.maxCharsPerPage ?? 2800)));
+    const focus = typeof args?.focus === "string" && args.focus.trim() ? args.focus.trim() : undefined;
+    const mode = args?.mode === "http" ? "http" : "auto";
+
+    const settled = await Promise.all(
+      uniqueUrls.map(async (url) => {
+        try {
+          const single = await call(
+            "web_fetch",
+            { url, mode, maxChars: maxCharsPerPage, ...(focus ? { focus } : {}) },
+            host,
+            context,
+          );
+          const isErr = Boolean(single?.data?.isError);
+          return {
+            url,
+            ok: !isErr,
+            title: single?.data?.title ?? url,
+            text: single?.text ?? "",
+            sources: single?.sources ?? [],
+            data: single?.data ?? {},
+          };
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          return {
+            url,
+            ok: false,
+            title: url,
+            text: `抓取失败：${message}`,
+            sources: [],
+            data: { isError: true, error: message, url },
+          };
+        }
+      }),
+    );
+
+    const okCount = settled.filter((s) => s.ok).length;
+    const failCount = settled.length - okCount;
+    const sources = settled.flatMap((s) => s.sources);
+    const blocks = settled.map(
+      (s, i) => `=== [${i + 1}] ${s.ok ? s.title : `[FAIL] ${s.url}`} ===\n${s.text}`,
+    );
+    return {
+      text: `批量抓取完成：成功 ${okCount}/${settled.length}${failCount ? `（失败 ${failCount}）` : ""}\n\n${blocks.join("\n\n")}`,
+      sources,
+      data: {
+        okCount,
+        failCount,
+        results: settled.map((s) => ({
+          url: s.url,
+          ok: s.ok,
+          title: s.title,
+          ...(s.ok ? { modeUsed: s.data?.modeUsed, truncated: s.data?.truncated, focusMatched: s.data?.focusMatched } : { error: s.data?.error }),
+        })),
+      },
+    };
+  }
+
   const sfKey = JSON.stringify([
     toolName,
     args?.url ?? "",

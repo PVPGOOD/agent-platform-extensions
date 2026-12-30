@@ -5,7 +5,7 @@ export const manifest = {
   navLabel: "GitHub",
   icon: "git-branch",
   description:
-    "按 Toolset 分组提供全部 16 个 GitHub 只读查询工具（repos / search / issues / pull_requests / actions），Token 由宿主 CredentialVault 托管并支持匿名公开回退。",
+    "按 Toolset 分组提供 GitHub 只读查询与高密度复合工具（repos含目录树与批量读文件 / search / issues / pull_requests / actions），Token 由宿主 CredentialVault 托管并支持匿名公开回退。",
   category: "research",
   defaultEnabled: false,
   secretSlots: [
@@ -73,6 +73,52 @@ export const manifest = {
           owner: { type: "string", minLength: 1, maxLength: 100 },
           repo: { type: "string", minLength: 1, maxLength: 120 },
           recentCommits: { type: "integer", minimum: 5, maximum: 50, default: 15 },
+        },
+      },
+    },
+    {
+      name: "github_repo_tree",
+      toolset: "repos",
+      description:
+        "一次拉取 GitHub 仓库递归骨架目录树（替代逐层 github_get_file_contents 探路），默认过滤测试与锁文件噪声；可按 pathPrefix 与 maxDepth 聚焦核心源码目录。",
+      requiredRole: "member",
+      risk: "read",
+      inputSchema: {
+        type: "object",
+        required: ["owner", "repo"],
+        properties: {
+          owner: { type: "string", minLength: 1, maxLength: 100 },
+          repo: { type: "string", minLength: 1, maxLength: 120 },
+          ref: { type: "string", maxLength: 120 },
+          pathPrefix: { type: "string", maxLength: 300 },
+          maxDepth: { type: "integer", minimum: 1, maximum: 8, default: 4 },
+          maxEntries: { type: "integer", minimum: 20, maximum: 300, default: 120 },
+          includeTests: { type: "boolean", default: false },
+        },
+      },
+    },
+    {
+      name: "github_batch_get_files",
+      toolset: "repos",
+      description:
+        "一次并发批量读取同一仓库的多个关键源码/配置文件（最多 8 个路径，支持 focus 关键词切片），单个预测路径不存在不会影响其余文件返回；优先替代多次单文件 github_get_file_contents。",
+      requiredRole: "member",
+      risk: "read",
+      timeoutMs: 25_000,
+      inputSchema: {
+        type: "object",
+        required: ["owner", "repo", "paths"],
+        properties: {
+          owner: { type: "string", minLength: 1, maxLength: 100 },
+          repo: { type: "string", minLength: 1, maxLength: 120 },
+          paths: {
+            type: "array",
+            maxItems: 8,
+            items: { type: "string" },
+          },
+          ref: { type: "string", maxLength: 120 },
+          focus: { type: "string", maxLength: 160 },
+          maxCharsPerFile: { type: "integer", minimum: 400, maximum: 8000, default: 3200 },
         },
       },
     },
@@ -376,6 +422,54 @@ function ghError(message, status) {
   };
 }
 
+const TREE_NOISE_RE =
+  /(?:^|\/)(?:node_modules|dist|build|coverage|\.git|\.github\/workflows|\.vscode|vendor|__snapshots__|fixtures)(?:\/|$)|(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|\.min\.(?:js|css)|\.map|\.(?:png|jpe?g|gif|webp|ico|svg|woff2?|ttf|eot|pdf|zip|gz))$/i;
+const TREE_TEST_RE =
+  /(?:^|\/)(?:tests?|__tests__|e2e|benchmarks?|examples?|demos?)(?:\/|$)|\.(?:test|spec)\.[^/]+$/i;
+
+function sanitizeRepoPath(rawPath) {
+  return String(rawPath ?? "")
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "")
+    .split("/")
+    .filter((s) => s && s !== "." && s !== "..")
+    .join("/");
+}
+
+function sliceFileText(rawText, maxChars, focus, host) {
+  if (focus && host?.text?.findFocus) {
+    const hit = host.text.findFocus(rawText, focus);
+    if (hit) {
+      const start = Math.max(0, hit.index - Math.floor(maxChars / 4));
+      const end = Math.min(rawText.length, start + maxChars);
+      return {
+        focusMatched: true,
+        truncated: start > 0 || end < rawText.length,
+        content: `${start > 0 ? "...(truncated)\n" : ""}${rawText.slice(start, end)}${end < rawText.length ? "\n...(truncated)" : ""}`,
+      };
+    }
+  }
+  return {
+    focusMatched: false,
+    truncated: rawText.length > maxChars,
+    content: rawText.slice(0, maxChars),
+  };
+}
+
+async function runWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  async function next() {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await worker(items[idx], idx);
+    }
+  }
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => next());
+  await Promise.all(workers);
+  return results;
+}
+
 export async function call(toolName, args, host, context) {
   const signal = context?.signal;
   const enc = encodeURIComponent;
@@ -500,6 +594,138 @@ export async function call(toolName, args, host, context) {
       text: `${summary.fullName} (★${summary.stars})\n${summary.description}\n最新 Release: ${summary.latestRelease?.tag ?? "无"}\n最近提交:\n${summary.recentCommits.map((c) => `- ${c.sha} ${c.message}`).join("\n")}`,
       sources: [{ url: repo.html_url, title: repo.full_name, snippet: repo.description ?? "" }],
       data: summary,
+    };
+  }
+
+  if (toolName === "github_repo_tree") {
+    const owner = enc(args.owner);
+    const repo = enc(args.repo);
+    let treeRef = typeof args.ref === "string" && args.ref.trim() ? args.ref.trim() : "HEAD";
+    let res = await ghGet(`/repos/${owner}/${repo}/git/trees/${enc(treeRef)}?recursive=1`, host, signal);
+    if (!res.ok && treeRef === "HEAD") {
+      const repoRes = await ghGet(`/repos/${owner}/${repo}`, host, signal);
+      if (repoRes.ok) {
+        const defBranch = repoRes.json()?.default_branch;
+        if (defBranch) {
+          treeRef = String(defBranch);
+          res = await ghGet(`/repos/${owner}/${repo}/git/trees/${enc(treeRef)}?recursive=1`, host, signal);
+        }
+      }
+    }
+    if (!res.ok) return ghError(`读取仓库目录树失败（HTTP ${res.status}）`, res.status);
+    const payload = res.json();
+    const prefix = sanitizeRepoPath(args.pathPrefix ?? "");
+    const prefixSlash = prefix ? `${prefix}/` : "";
+    const maxDepth = Math.max(1, Math.min(8, Number(args.maxDepth ?? 4)));
+    const maxEntries = Math.max(20, Math.min(300, Number(args.maxEntries ?? 120)));
+    const includeTests = Boolean(args.includeTests);
+
+    const matched = [];
+    for (const item of payload?.tree ?? []) {
+      const itemPath = String(item?.path ?? "");
+      if (!itemPath) continue;
+      if (prefix && itemPath !== prefix && !itemPath.startsWith(prefixSlash)) continue;
+      const rel = prefix ? (itemPath === prefix ? "" : itemPath.slice(prefixSlash.length)) : itemPath;
+      if (!rel) continue;
+      const depth = rel.split("/").length;
+      if (depth > maxDepth) continue;
+      if (TREE_NOISE_RE.test(itemPath)) continue;
+      if (!includeTests && TREE_TEST_RE.test(itemPath)) continue;
+      matched.push({
+        path: itemPath,
+        type: item.type === "tree" ? "dir" : "file",
+        ...(typeof item.size === "number" ? { size: item.size } : {}),
+      });
+    }
+    const priority = (p) => {
+      if (/^(?:README|package\.json|Cargo\.toml|pyproject\.toml|go\.mod)/i.test(p)) return 0;
+      if (/^(?:src|lib|packages|core|internal)\//i.test(p)) return 1;
+      return 2;
+    };
+    matched.sort((a, b) => {
+      const pa = priority(a.path);
+      const pb = priority(b.path);
+      if (pa !== pb) return pa - pb;
+      return a.path.localeCompare(b.path);
+    });
+    const shown = matched.slice(0, maxEntries);
+    const lines = [
+      `${args.owner}/${args.repo} (${treeRef})${prefix ? ` prefix=${prefix}` : ""} · 展示 ${shown.length}/${matched.length} 项${payload?.truncated ? "（GitHub Tree API 已截断）" : ""}`,
+      ...shown.map((e) => `${e.type === "dir" ? "[dir] " : "[file]"} ${e.path}${e.size ? ` (${e.size}B)` : ""}`),
+    ];
+    return {
+      text: lines.join("\n"),
+      sources: [{ url: `https://github.com/${args.owner}/${args.repo}`, title: `${args.owner}/${args.repo} tree` }],
+      data: {
+        ref: treeRef,
+        pathPrefix: prefix,
+        apiTruncated: Boolean(payload?.truncated),
+        totalMatched: matched.length,
+        shown: shown.length,
+        entries: shown,
+      },
+    };
+  }
+
+  if (toolName === "github_batch_get_files") {
+    const rawPaths = Array.isArray(args.paths) ? args.paths : [];
+    const uniquePaths = [...new Set(rawPaths.map(sanitizeRepoPath).filter(Boolean))].slice(0, 8);
+    if (!uniquePaths.length) {
+      return ghError("paths 不能为空，至少传入 1 个相对文件路径");
+    }
+    const maxCharsPerFile = Math.max(400, Math.min(8000, Number(args.maxCharsPerFile ?? 3200)));
+    const focus = typeof args.focus === "string" && args.focus.trim() ? args.focus.trim() : undefined;
+    const query = args.ref ? `?ref=${enc(args.ref)}` : "";
+
+    const results = await runWithConcurrency(uniquePaths, 4, async (relPath) => {
+      const encodedPath = relPath.split("/").map(enc).join("/");
+      const res = await ghGet(`/repos/${enc(args.owner)}/${enc(args.repo)}/contents/${encodedPath}${query}`, host, signal);
+      if (!res.ok) {
+        return { path: relPath, ok: false, status: res.status, error: `HTTP ${res.status}` };
+      }
+      const data = res.json();
+      if (Array.isArray(data)) {
+        const entries = data.slice(0, 40).map((e) => `${e.type === "dir" ? "[dir]" : "[file]"} ${e.path}`);
+        return {
+          path: relPath,
+          ok: true,
+          kind: "dir",
+          content: entries.join("\n"),
+          htmlUrl: `https://github.com/${args.owner}/${args.repo}/tree/${args.ref || "HEAD"}/${relPath}`,
+        };
+      }
+      const raw = data?.encoding === "base64" ? Buffer.from(data.content, "base64").toString("utf8") : String(data?.content ?? "");
+      const totalLines = raw.split(/\r?\n/).length;
+      const sliced = sliceFileText(raw, maxCharsPerFile, focus, host);
+      return {
+        path: relPath,
+        ok: true,
+        kind: "file",
+        totalLines,
+        ...sliced,
+        htmlUrl: data?.html_url ?? null,
+      };
+    });
+
+    const okFiles = results.filter((r) => r.ok);
+    const failedFiles = results.filter((r) => !r.ok);
+    const blocks = results.map((r) => {
+      if (!r.ok) return `=== [MISS] ${r.path} (${r.error}) ===`;
+      const meta = r.kind === "dir" ? "dir" : `${r.totalLines} lines${r.focusMatched ? ", focus-hit" : ""}${r.truncated ? ", truncated" : ""}`;
+      return `=== ${r.path} (${meta}) ===\n${r.content}`;
+    });
+    return {
+      text: `批量读取 ${args.owner}/${args.repo}：成功 ${okFiles.length}/${results.length}${failedFiles.length ? `（未命中 ${failedFiles.length} 个）` : ""}\n\n${blocks.join("\n\n")}`,
+      sources: okFiles
+        .filter((f) => f.htmlUrl)
+        .map((f) => ({ url: f.htmlUrl, title: `${args.owner}/${args.repo}/${f.path}` })),
+      data: {
+        owner: args.owner,
+        repo: args.repo,
+        fetched: okFiles.length,
+        failed: failedFiles.length,
+        files: results,
+      },
     };
   }
 
